@@ -80,7 +80,7 @@ export function bindImagePaste(panel,accept,show,notify){
   }
 }
 
-export function createViewer(React) {
+export function createViewer(React,t=(s,...n)=>s.replace(/\{(\d+)\}/g,(_,i)=>n[i])) {
   const {createElement: h, useState, useEffect, useRef} = React
   const home = {scale: 1, x: .5, y: .5, marks: []}
   const map = {kind: 'map', label: '离线示意地图', src: ''}
@@ -119,22 +119,24 @@ export function createViewer(React) {
     }
   }
 
-  function terrain() {
+  function terrain(after=false) {
     const line = (d, stroke, strokeWidth) => h('path', {d, stroke, strokeWidth, fill: 'none'})
     const label = (x, y, text, fontSize = 17) => h('text', {x, y, fontSize, fill: '#dce6da'}, text)
     const river = 'M241 -30 C197 120 429 89 343 249 L258 391'
-    return h('svg', {xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 720 360', preserveAspectRatio: 'none', width: '100%', height: '100%', role: 'img', 'aria-label': '离线示意地图'},
-      h('rect', {x: 0, y: 0, width: 720, height: 360, fill: '#192d2d'}),
+    return h('svg', {xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 720 360', preserveAspectRatio: 'none', width: '100%', height: '100%', role: 'img', 'aria-label': t('离线示意地图')},
+      h('rect', {x: 0, y: 0, width: 720, height: 360, fill: after?'#21453e':'#192d2d'}),
       ...Array.from({length: 54}, (_, i) => {
         const y = i * 9 - 70
         return line(`M-8 ${y} C110 ${y + 141} 162 ${y - 135} 293 ${y} S510 ${y + 38} 577 ${y - 13} S642 ${y - 68} 735 ${y - 31}`, '#233b39', 1)
       }),
-      line(river, '#426879', 42), line(river, '#31586c', 35),
+      line(river, '#426879', 42), line(river, after?'#3c91af':'#31586c', 35),
       ...['M530 -8 Q440 172 564 373', 'M-8 254 Q156 208 205 373', 'M150 376 C268 210 501 463 544 296 Q557 196 726 224'].flatMap(d => [line(d, '#111d21', 8), line(d, '#a09879', 4)]),
-      label(95, 212, 'A 区'), label(589, 158, 'B 区'), label(205, 340, 'C 区'), label(19, 338, '离线示意地图', 14),
+      ...(after?[line('M75 285 Q225 123 415 152 T665 86','#13333c',21),line('M75 285 Q225 123 415 152 T665 86','#7eecbe',11),
+        ...[[75,285],[414,152],[665,86]].map(([cx,cy])=>h('circle',{cx,cy,r:11,fill:'#173a34',stroke:'#9effdc',strokeWidth:6}))]:[]),
+      label(95, 212, t('A 区')), label(589, 158, t('B 区')), label(205, 340, t('C 区')), label(19, 338, t('离线示意地图'), 14),
       ...[[155, 251], [469, 165], [498, 185], [528, 271]].map(([cx, cy]) => h('circle', {cx, cy, r: 8, stroke: '#101718', strokeWidth: 4, fill: '#ffce40'})))
   }
-  const localMap = terrain()
+  const localMap = terrain(),afterMap=terrain(true)
   const css = `
     [data-sv-viewer]{--sv-panel:var(--dsw-alias-bg-layer-1,#141515);--sv-line:var(--dsw-alias-border-l2,#474747);--sv-hover:var(--dsw-alias-interactive-bg-hover,#8882);width:100%;height:100%;min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px;color:var(--dsw-alias-label-primary,#ededed);font:14px/1.45 system-ui,sans-serif}
     [data-sv-viewer] *{box-sizing:border-box}
@@ -160,8 +162,8 @@ export function createViewer(React) {
     return h('svg', {width: 17, height: 17, viewBox: '0 0 24 24', 'aria-hidden': true, style: {flex: 'none'}},
       h('path', {d, stroke: 'currentColor', strokeWidth: 1.7, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round'}))
   }
-  function button(name, onClick, child = name) {
-    return h('button', {type: 'button', title: name, 'aria-label': name, onClick}, child)
+  function button(name, onClick, child = t(name)) {
+    return h('button', {type: 'button', title: t(name), 'aria-label': t(name), 'data-sv-action':name,onClick}, child)
   }
   return function Viewer({command, onChange, onTakeover, paused,panelRef,visible,initialSourceId=0,marking=false,onExitMarking}) {
     const [source, setSource] = useState(map)
@@ -175,9 +177,12 @@ export function createViewer(React) {
     const [scripts, setScripts] = useState(false)
     const [sourceId, setSourceId] = useState(initialSourceId)
     const [frameId,setFrameId]=useState(0)
-    const [demo,setDemo]=useState(0)
+    const [demo,setDemo]=useState(0),[side,setSide]=useState(null)
     const [box,setBox]=useState(null)
     const [natural,setNatural]=useState(null)
+    const [comparison,setComparison]=useState(null),[split,setSplit]=useState(50)
+    const secondPicker=useRef(null),loadingB=useRef(null)
+    const divider=useRef(null),slider=useRef(null)
     const image=source.kind==='image'||source.kind==='remote'
     // Keep the plane itself exactly on the contained bitmap. Its percentages
     // are then image-relative for AI marks, zoom, drag and yellow selections.
@@ -198,12 +203,68 @@ export function createViewer(React) {
     const {x, y, scale, marks} = view
     const web = source.kind === 'web'
     const context = `${source.origin || source.label} · 缩放 ${percent(scale)} · 中心 ${percent(x)}, ${percent(y)} · 标记 ${marks.length} 处`
-    useEffect(() => { onChange?.({label: source.label, context, sourceId, x, y, scale,web}) }, [source, context, sourceId, x, y, scale])
+    useEffect(() => { onChange?.({label: source.label, context, sourceId, x, y, scale,web,comparison:!!comparison,side}) }, [source, context, sourceId, x, y, scale,comparison,side])
     useEffect(() => () => {
       if (source.kind === 'image') URL.revokeObjectURL(source.src)
     }, [source])
+    function cancelB(){
+      const item=loadingB.current
+      if(item){loadingB.current=null;item.probe.onload=item.probe.onerror=null;URL.revokeObjectURL(item.src)}
+    }
+    useEffect(()=>()=>cancelB(),[visible])
+    useEffect(()=>()=>{if(comparison?.src)URL.revokeObjectURL(comparison.src)},[comparison])
+    function compare(next){
+      take();onExitMarking?.();setDemo(0);invalidate();setSplit(50);setSide(null);setComparison(next)
+      if(!image)setView(home)
+    }
+    function adjustDivider(e){
+      if(divider.current!==e.pointerId)return
+      const bounds=e.currentTarget.parentElement.getBoundingClientRect()
+      if(bounds.width)setSplit(Math.round(100*clamp((e.clientX-bounds.left)/bounds.width,.5)))
+    }
+    function startDivider(e){
+      if(e.button!==0||!e.isPrimary||divider.current!==null)return
+      e.preventDefault();e.stopPropagation()
+      e.currentTarget.setPointerCapture(e.pointerId)
+      divider.current=e.pointerId
+      slider.current?.focus({preventScroll:true})
+      adjustDivider(e)
+    }
+    const endDivider=e=>{if(divider.current===e.pointerId)divider.current=null}
+    function chooseB(event){
+      const file=event.target.files?.[0];event.target.value=''
+      cancelB()
+      if(!file||!natural||source.kind!=='image')return
+      if(!accept.split(',').includes(file.type)||!file.size||file.size>32*1024*1024)return setError(t('请选择 32 MB 以内的 PNG、JPEG、WebP、GIF 或 AVIF 图片。'))
+      const failed=()=>{cancelB();setError(t('图片 B 无法加载，请重新选择。'))}
+      try{
+        const probe=new Image(),src=URL.createObjectURL(file)
+        loadingB.current={probe,src}
+        probe.onerror=()=>{if(loadingB.current?.probe===probe)failed()}
+        probe.onload=()=>{
+          if(loadingB.current?.probe!==probe)return
+          if(probe.naturalWidth!==natural.width||probe.naturalHeight!==natural.height){
+            cancelB();setError(t('尺寸不一致，A 为 {0}×{1}，B 为 {2}×{3}。请选择同尺寸图片。',natural.width,natural.height,probe.naturalWidth,probe.naturalHeight));return
+          }
+          loadingB.current=null;probe.onload=probe.onerror=null;compare({src,file})
+        }
+        probe.src=src
+      }catch{failed()}
+    }
+    function single(side){
+      take()
+      divider.current=null
+      if(side==='B'&&comparison.file){
+        try{open({kind:'image',label:'本机图片',src:URL.createObjectURL(comparison.file),side},{...view,marks:[]})}
+        catch{setError(t('图片 B 无法加载，请重新选择。'))}
+      }else if(image){
+        setComparison(null);setSide('A');invalidate()
+      }else open({...map,after:side==='B',side},{...view,marks:[]})
+    }
 
     function open(next, initial = home) {
+      divider.current=null
+      cancelB();setComparison(null);setSide(next.side||null)
       drag.current = null
       setBox(null);setNatural(null)
       setDemo(0)
@@ -236,12 +297,12 @@ export function createViewer(React) {
     useEffect(() => {
       if (!command?.id || command.id === last.current) return
       last.current = command.id
-      if (paused || drag.current) return
+      if (paused || drag.current || comparison) return
       if (command.action === 'open') {
         if (command.url == null || command.url === '') return open(map)
         const target = website(command.url)
         setPending(target && {target, view: home})
-        setError(target ? '' : '请使用 HTTPS 或其他端口的本机开发网址，勿包含账号密码。')
+        setError(target ? '' : t('请使用 HTTPS 或其他端口的本机开发网址，勿包含账号密码。'))
       } else if (pending) {
         setPending(previous => previous && {...previous, view: move(previous.view, command)})
       } else {
@@ -251,17 +312,17 @@ export function createViewer(React) {
     }, [command?.id, paused])
 
     useEffect(()=>{
-      if(visible&&panelRef?.current)return bindImagePaste(panelRef.current,accept,showLocal,setError)
+      if(visible&&panelRef?.current)return bindImagePaste(panelRef.current,accept,showLocal,message=>setError(t(message)))
     },[panelRef,visible])
     function showLocal(file) {
       if (!file) return
       if (!accept.split(',').includes(file.type) || !file.size || file.size > 32 * 1024 * 1024) {
-        setError('请选择 32 MB 以内的 PNG、JPEG、WebP、GIF 或 AVIF 图片。')
+        setError(t('请选择 32 MB 以内的 PNG、JPEG、WebP、GIF 或 AVIF 图片。'))
         return
       }
       take()
-      try {open({kind: 'image', label: '本机图片', src: URL.createObjectURL(file)})}
-      catch {setError('图片无法打开，请重新复制或选择本机图片。')}
+      try {open({kind: 'image', label: '本机图片', src: URL.createObjectURL(file),side:'A'})}
+      catch {setError(t('图片无法打开，请重新复制或选择本机图片。'))}
     }
     function choose(event) {
       const file = event.target.files?.[0]
@@ -273,7 +334,7 @@ export function createViewer(React) {
       take()
       const target = website(address.trim())
       if (target) open(target)
-      else setError('请使用 HTTPS 或其他端口的本机开发网址，勿包含账号密码。')
+      else setError(t('请使用 HTTPS 或其他端口的本机开发网址，勿包含账号密码。'))
     }
     function start(event) {
       if (event.button !== 0 || interactive || drag.current) return
@@ -311,36 +372,44 @@ export function createViewer(React) {
           setNatural({stage:img.parentElement.parentElement,width:img.naturalWidth,height:img.naturalHeight})
         },
         'data-sv-external': source.kind === 'remote' ? '' : undefined,
-        onError: () => setError('图片无法加载，请重新选择。')}) : localMap
-    return h('section', {'data-sv-viewer': '', 'aria-label': '共享视窗内容'},
+        onError: () => setError(t('图片无法加载，请重新选择。'))}) : source.after&&!comparison?afterMap:localMap
+    const planeStyle={...(image&&box?{left:box.x,top:box.y,width:box.width,height:box.height,right:'auto',bottom:'auto'}:{}),
+      transform:`translate(${percent(.5-x*scale)}, ${percent(.5-y*scale)}) scale(${scale})`,cursor:interactive?'auto':'grab',touchAction:interactive?'auto':'none'}
+    return h('section', {'data-sv-viewer': '', 'data-sv-comparison':comparison?'':undefined,'aria-label': t('共享视窗内容')},
       h('style', null, css),
-      h('form', {onSubmit: submit},
+      comparison?h('div',{className:'sv-compare-actions'},button('回到单图 A',()=>single('A')),button('回到单图 B',()=>single('B'))):h('form', {onSubmit: submit},
         button('离线地图', () => { take(); open(map) }, icon('M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15')),
         source.kind==='map'&&button(demo?'退出示例':'图层示例',()=>demoLevel(demo?0:1)),
         h('label', null, icon('M9 15l6-6 M8 11l-2 2a4 4 0 005 6l3-3 M16 13l3-3a4 4 0 00-6-6l-3 3'),
           h('input', {style: {flex: 1}, type: 'text', inputMode: 'url', autoComplete: 'off', spellCheck: false,
-            'aria-label': '输入网址', placeholder: `${source.label} · 输入网址`, value: address, maxLength: 4096,
+            'aria-label': t('输入网址'), placeholder: `${side?side+' · ':''}${source.origin?source.label:t(source.label)} · ${t('输入网址')}`, value: address, maxLength: 4096,
             onChange: e => { take(); setAddress(e.target.value) }}),
-          h('button', {type: 'submit', 'aria-label': '打开网址', title: '打开网址'}, icon('M4 12h16 M14 6l6 6-6 6'))),
+          h('button', {type: 'submit', 'aria-label': t('打开网址'), title: t('打开网址')}, icon('M4 12h16 M14 6l6 6-6 6'))),
         h('input', {hidden: true, ref: picker, type: 'file', accept, onChange: choose}),
+        h('input',{hidden:true,ref:secondPicker,type:'file',accept,'aria-label':t('选择同尺寸图片 B'),onChange:chooseB}),
+        source.kind==='map'&&button('对比示例',()=>compare({map:true}),'A/B'),
+        source.kind==='image'&&button('选择同尺寸图片 B',()=>natural?secondPicker.current?.click():setError(t('画面尚未加载，请稍后重试')),'A/B'),
         button('打开本机图片', () => picker.current?.click(), icon('M3 4h18v16H3z M3 16l6-6 6 6 3-3 3 3 M15 8h1'))),
-      pending && h('div', {role: 'alert'}, h('strong', null, `AI 建议访问 ${pending.target.label}`),
-        h('div', {dir: 'ltr'}, pending.target.src), '打开后会连接此地址。', h('br'),
+      pending && h('div', {role: 'alert'}, h('strong', null, t('AI 建议访问 '),pending.target.label),
+        h('div', {dir: 'ltr'}, pending.target.src), t('打开后会连接此地址。'), h('br'),
         button('确认打开', () => open(pending.target, pending.view)), button('取消', take)),
       error && h('div', {role: 'alert'}, error, button('关闭提示', () => setError(''))),
-      h('div', {'data-sv-stage': '',tabIndex:0,'aria-label':'共享画面，拖入图片或按 Ctrl+V 或 ⌘V 粘贴图片'},
-        h('div', {'data-sv-plane': '', style: {...(image&&box?{left:box.x,top:box.y,width:box.width,height:box.height,right:'auto',bottom:'auto'}:{}),
-          transform: `translate(${percent(.5 - x * scale)}, ${percent(.5 - y * scale)}) scale(${scale})`,
-          cursor: interactive ? 'auto' : 'grab', touchAction: interactive ? 'auto' : 'none'},
+      h('div', {'data-sv-stage': '',tabIndex:0,'aria-label':t('共享画面，拖入图片或按 Ctrl+V 或 ⌘V 粘贴图片')},
+        h('div', {'data-sv-plane': '', style:planeStyle,
           onPointerDown: start, onPointerMove: pan, onLostPointerCapture: () => { drag.current = null }}, surface,
           !!demo&&h('div',{'data-sv-demo':'',onPointerDown:e=>e.stopPropagation()},
-            h('div',{className:'sv-demo-page'},h('b',null,'页面'),button('确认',()=>demoLevel(2)),button(demo>1?'关闭弹窗':'打开弹窗',()=>demoLevel(demo>1?1:2))),
-            demo>1&&h('div',{role:'dialog','aria-label':'示例弹窗'},
-              h('div',null,h('b',null,'弹窗'),button('确认',()=>demoLevel(1)),button(demo>2?'收起菜单':'更多操作',()=>demoLevel(demo>2?2:3))),
-              demo>2&&h('div',{role:'menu','aria-label':'示例菜单'},h('b',null,'菜单'),button('确认',()=>demoLevel(2))))),
+            h('div',{className:'sv-demo-page'},h('b',null,t('页面')),button('确认',()=>demoLevel(2)),button(demo>1?'关闭弹窗':'打开弹窗',()=>demoLevel(demo>1?1:2))),
+            demo>1&&h('div',{role:'dialog','aria-label':t('示例弹窗')},
+              h('div',null,h('b',null,t('弹窗')),button('确认',()=>demoLevel(1)),button(demo>2?'收起菜单':'更多操作',()=>demoLevel(demo>2?2:3))),
+              demo>2&&h('div',{role:'menu','aria-label':t('示例菜单')},h('b',null,t('菜单')),button('确认',()=>demoLevel(2))))),
           ...marks.map((m, i) => h('div', {key: i, 'data-sv-mark': '', style: {visibility:image&&!box?'hidden':'visible',left: percent(m.x), top: percent(m.y), width: percent(m.w), height: percent(m.height), borderWidth: 2 / scale}},
             h('span', {style: {transform: `scale(${1 / scale})`}}, m.text || String(i + 1).padStart(2, '0'))))),
-        h('aside', {'aria-label': '视图工具'},
+        comparison&&h('div',{className:'sv-side-b',style:{clipPath:`inset(0 0 0 ${split}%)`}},
+          h('div',{className:'sv-twin',style:planeStyle},comparison.map?afterMap:h('img',{src:comparison.src,alt:'B',draggable:false}))),
+        comparison&&h('div',{className:'sv-split',style:{left:`${split}%`},'aria-hidden':true,
+          onPointerDown:startDivider,onPointerMove:adjustDivider,onPointerUp:endDivider,onPointerCancel:endDivider,onLostPointerCapture:endDivider}),
+        comparison&&h('div',{className:'sv-ab'},h('b',null,'A · ',t('改前')),h('b',null,'B · ',t('改后'))),
+        h('aside', {'aria-label': t('视图工具')},
           web && button(interactive ? '拖动画面' : marking ? '退出标注并操作网页' : '操作网页', () => {
             take();invalidate()
             if(marking)onExitMarking?.()
@@ -349,9 +418,11 @@ export function createViewer(React) {
           button('缩小', () => adjust({action: 'zoom', scale: scale / 1.5}), icon('M5 12h14')),
           button('复位并清除 AI 标记', () => adjust({action: 'reset'}), percent(scale)),
           button('放大', () => adjust({action: 'zoom', scale: scale * 1.5}), icon('M5 12h14 M12 5v14')))),
+      comparison&&h('label',{className:'sv-slider'},'A',h('input',{ref:slider,type:'range',min:0,max:100,step:1,value:split,'aria-label':t('分割位置'),'aria-valuetext':`A ${split}% · B ${100-split}%`,onChange:e=>setSplit(Number(e.target.value))}),'B'),
+      comparison&&h('small',null,t('对比中，请回到单图再标注')),
       web && h('small', null,
         (interactive || scripts) && button(scripts ? '禁用脚本并重载' : '允许本次加载运行脚本（含重定向）', () => { take();invalidate(); setScripts(!scripts) }),
-        scripts ? '本次加载允许脚本，含重定向。' : '受限预览 · 脚本已禁用。',
-        '网页会变化。请截图打码后点「粘贴图」按 Ctrl/⌘ V 标注。'))
+        t(scripts ? '本次加载允许脚本，含重定向。' : '受限预览 · 脚本已禁用。'),
+        t('网页会变化。请截图打码后点「粘贴图」按 Ctrl/⌘ V 标注。')))
   }
 }

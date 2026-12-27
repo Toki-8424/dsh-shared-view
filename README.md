@@ -4,7 +4,9 @@
 
 在 DeepSeek Harness 里圈出几处想讨论的地方，逐条写下意见，最后一起发到独立侧边对话。主输入框留给原来的工作。无需安装特定皮肤。
 
-<img src="https://raw.githubusercontent.com/Toki-8424/dsh-shared-view/v1.2.0/docs/v1.2.0.png" width="300" alt="共享视窗桌面实测">
+**[下载 v1.3.0 安装包](https://github.com/Toki-8424/dsh-shared-view/releases/download/v1.3.0/dsh-shared-view-1.3.0.tgz)** · [查看发行说明与 SHA-256](https://github.com/Toki-8424/dsh-shared-view/releases/tag/v1.3.0)
+
+<img src="https://raw.githubusercontent.com/Toki-8424/dsh-shared-view/v1.2.0/docs/v1.2.0.png" width="265" alt="在 1.2 版区分三个同名按钮"> <img src="https://raw.githubusercontent.com/Toki-8424/dsh-shared-view/v1.3.0/docs/v1.3.0.png" width="265" alt="在 1.3 版对照修改前后">
 
 ## 安装
 
@@ -13,10 +15,10 @@
 桌面版只能通过应用管理 `desktop` 配置。以下命令仅适用于独立的 Web 配置。
 
 ```sh
-dsh plugin --profile web add https://github.com/Toki-8424/dsh-shared-view/releases/download/v1.2.0/dsh-shared-view-1.2.0.tgz
+dsh plugin --profile web add https://github.com/Toki-8424/dsh-shared-view/releases/download/v1.3.0/dsh-shared-view-1.3.0.tgz
 ```
 
-在插件管理页确认启用。若入口没有刷新，保存手头工作后重新打开 DSH。初版按 DSH 0.3.0-rc.5 与 0.4.0-rc.1 开发。第三方侧栏可能把入口收在「更多」中。
+在插件管理页确认 `dsh-shared-view` 已启用。若入口没有刷新，保存手头工作后重新打开 DSH。插件声明支持 `^0.3.0-rc.5 || ^0.4.0-rc.1`，本轮实测宿主是 0.4.0-rc.1。第三方侧栏可能把入口收在「更多」中。
 
 ## 第一次标注
 
@@ -37,11 +39,17 @@ dsh plugin --profile web add https://github.com/Toki-8424/dsh-shared-view/releas
 
 要把多条意见关联起来，请在**同一个画面状态**先框外层，再框内部控件，在子项中选择「父标注」。换图、开关示例层级之后不能跨画面选父框。删除父框会解除关联。需要单独讨论时，先处理掉新草稿，再点历史条目旁的「追问」。回复中的【01】等编号按原批次对应，未编号的文字保留在批次中。
 
+## 对照修改前后
+
+在离线地图上点「A/B」试用。比较自己的作品时，先打开第一张图 A，再点「A/B」选像素尺寸相同的 B。拖动分割滑条或聚焦后按左右方向键，放大查看同一位置。选定 A 或 B 回到单图后再画框，避免把两个版本混在一张附图里。
+
+在已提交的条目上手动设置处理进度。可以只看未完成项，如需重做，把状态调回前一步。进度仅在当前页面内存中保留，刷新前请另行记录。助手回复不代表已经完成验收。
+
 ## 隐私与限制
 
 移除附图后，提交的内容仍可能包含网址的域名和端口、标注坐标及说明。脚本授权针对当前加载，可能经历重定向。隐藏标签并不一定关闭网页，离开时可切回离线地图。语音处理位于 DSH 主机，远程使用时请核对主机所在位置。
 
-普通 DSH 区域只生成简化布局，正文及输入值会被遮挡。本机图片选区保留原图文字，发送前请检查或移除附件。网页和外部图片不直接截取。网站可能禁止嵌入，脚本默认关闭，只在可信页面临时开启。初版不能识别跨域弹窗内部按钮，也不能替你点击网页。地图仅为离线示意。语音需要已就绪的本地 SenseVoice 和麦克风权限，也可以使用系统听写。
+普通 DSH 区域只生成简化布局，正文及输入值会被遮挡。本机图片选区保留原图文字，发送前请检查或移除附件。网页和外部图片不直接截取。网站可能禁止嵌入，脚本默认关闭，只在可信页面临时开启。插件不能识别跨域弹窗内部按钮，也不能替你点击网页。地图仅为离线示意。语音需要 DSH 主机上已就绪的 SenseVoice 和麦克风权限，也可以使用系统听写。
 
 ## 快捷键与草稿
 
@@ -49,7 +57,7 @@ dsh plugin --profile web add https://github.com/Toki-8424/dsh-shared-view/releas
 
 刷新前展开「本机草稿与快捷键」手动保存。仅保留说明与追问，最多 64,000 字符，覆盖该会话上次的副本。图片、位置和网页元数据不保存。文字以明文留在当前浏览器来源的 localStorage 中，同一来源的脚本可以读取，换端口或清理浏览器数据可能无法恢复。编辑区清空后恢复到追问框，核对勾选后才能发送。发送和卸载都不会主动清除副本，请在卸载前手动清除。已发送信息由 DSH 侧会话管理。
 
-升级前另存重要内容。回退时在插件管理页移除现有版本，安装目标发行包。v1.0.0 无法恢复文字副本。
+升级前另存重要内容。回退时在插件管理页移除现有版本，安装[上一版](https://github.com/Toki-8424/dsh-shared-view/releases/tag/v1.2.0)。v1.0.0 无法恢复文字副本。独立 Web 配置可运行 `dsh plugin --profile web remove dsh-shared-view` 卸载。
 
 ## 贡献
 

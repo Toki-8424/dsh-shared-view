@@ -55,7 +55,7 @@ export function batchFor(rows,question,view,batch=1,reference=null) {
   const lines=rows.map((item,index)=>{
     const {rect,screen,source,label,context,note,tool,image,points}=item
     const parent=rows.findIndex(p=>p.id===item.parentId)
-    const info={source,sourceId:item.sourceId,position:historical(item,view)?'历史位置，禁止在当前画面回指':'标注时位置',label,rect,screen,tool,context,points,viewerRatio:item.ratio,originalPixels:item.pixels,
+    const info={source,sourceId:item.sourceId,side:item.side,position:historical(item,view)?'历史位置，禁止在当前画面回指':'标注时位置',label,rect,screen,tool,context,points,viewerRatio:item.ratio,originalPixels:item.pixels,
       path:rowPath(rows,item),parent:parent<0?undefined:parent+1,image:image?images.push(image):'未附图',note}
     return `【${String(index+1).padStart(2,'0')}】${JSON.stringify(info)}`
   })
@@ -160,9 +160,10 @@ export function createRoom(makeDialog,capture,makeVoice,sessionId,storage=()=>gl
   }
   async function add(rect,screen,source,points,ratio,pixels){
     if(closed||state.sending||state.uncertain)return
+    if(state.view.comparison)return patch({marking:false,status:'对比中，请回到单图再标注'})
     if(state.recording)return patch({status:'请先结束语音，待识别完成后再画下一条'})
     const id=++serial,view=source==='共享视窗'?state.view:null
-    const item={id,rect,screen,source,points,ratio,pixels,sourceId:view?.sourceId,note:'',label:view?.label||source,tool:points?state.tool:rect.w?'框选':'点选',loading:true}
+    const item={id,rect,screen,source,points,ratio,pixels,sourceId:view?.sourceId,side:view?.side,note:'',label:view?.label||source,tool:points?state.tool:rect.w?'框选':'点选',loading:true}
     patch({rows:[...state.rows,item],redo:[],selected:id,status:''})
     let shot
     try{shot=await capture(rect)}catch{}
@@ -196,12 +197,14 @@ export function createRoom(makeDialog,capture,makeVoice,sessionId,storage=()=>gl
     patch({paused:true,command:null,waiting:queue.length})
   }
   function setView(view){
+    if(view.comparison&&state.marking)patch({marking:false})
     if((state.paused||state.view.web)&&queue.length&&state.view.sourceId!==undefined&&view.sourceId!==state.view.sourceId){
       queue=[]
       patch({view,waiting:0,status:'已切换画面，旧画面的待展示操作已取消'})
     }else patch({view})
   }
   function resume(){
+    if(state.view.comparison)return
     patch({paused:false,waiting:0})
     pump()
   }
@@ -210,14 +213,20 @@ export function createRoom(makeDialog,capture,makeVoice,sessionId,storage=()=>gl
     patch({history:state.history.map(h=>h.id===id?{...h,text,done}:h),busy:!done,...(done?{active:null}:{} ),
       ...(done&&state.uncertain?{uncertain:false,rows:[],redo:[],selected:null,question:'',reference:null,review:false,marking:false,status:'已收到侧边回复'}:{})})
   }
+  const stages=['待讨论','已确认','修改中','待验收','已完成']
+  function assess(batchId,index,stage){
+    if(closed||!stages.includes(stage))return
+    patch({history:state.history.map(batch=>batch.id!==batchId?batch:{...batch,rows:batch.rows.map((r,i)=>i===index?{...r,stage}:r)})})
+  }
   async function send(){
+    if(state.view.comparison)return
     if(locked()||state.review===true||state.busy||state.rows.some(r=>r.loading))return
     checkAnchors()
     const {rows,question,view,reference}=state
     if(!rows.length&&!question.trim())return
     if(reference&&(rows.length||!question.trim()))return patch({status:'指定条目追问请单独发送，或取消关联后发送本批'})
     const batch=state.history.length+1,id=String(++serial),request=batchFor(rows,question,view,batch,reference)
-    const history=[...state.history,{id,batch,reference,question,rows:rows.map(r=>({label:r.label,note:r.note,path:rowPath(rows,r),historical:historical(r,view)})),text:'',done:false}]
+    const history=[...state.history,{id,batch,reference,question,rows:rows.map(r=>({label:r.label,side:r.side,stage:stages[0],note:r.note,path:rowPath(rows,r),historical:historical(r,view)})),text:'',done:false}]
     patch({sending:true,busy:true,active:id,history,status:'正在提交给侧边对话…'})
     try{
       dialog??=makeDialog({onStatus:status=>patch({status}),onReply:reply,onCommand:command})
@@ -247,7 +256,7 @@ export function createRoom(makeDialog,capture,makeVoice,sessionId,storage=()=>gl
       onEnd(){if(speech===rec){speech=null;patch({recording:false})}}})
     }catch{stop();patch({status:hint})}
   }
-  return {get,patch,update,select,remove,add,send,dictate,stop,command,takeover,resume,setView,undo,redo,localDraft,invalidatePositions,checkAnchors,
+  return {get,patch,update,select,remove,add,send,dictate,stop,command,takeover,resume,setView,undo,redo,localDraft,invalidatePositions,checkAnchors,assess,stages,
     subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
     dispose(){closed=true;listeners.clear();stop();clearTimeout(scheduled);dialog?.dispose()}}
 }

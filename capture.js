@@ -45,10 +45,11 @@ export async function captureRegion(rect) {
     }
     const roles = [ ['button,[role="button"]','按钮'], ['a,[role="link"]','链接'], ['nav,[role="navigation"]','导航'], ['aside','侧栏'], ['header','顶栏'], ['footer','底栏'], ['dialog,[role="dialog"]','弹窗'], ['main','主区域'] ]
     function describe(el) {
+      if(el.closest('[data-sv-comparison]'))return {kind:'对比画面',color:'#596679'}
       if (el.closest(blocked) || el.isContentEditable) return { kind: '已遮挡', color: '#596679' }
       if(el.closest('[data-sv-demo]')){
         const button=el.closest('button')
-        const action=['确认','打开弹窗','关闭弹窗','更多操作','收起菜单'].find(n=>n===button?.getAttribute('aria-label'))
+        const action=['确认','打开弹窗','关闭弹窗','更多操作','收起菜单'].find(n=>n===button?.getAttribute('data-sv-action'))
         return {kind:action||'示例区域',action,color:action?'#fce4aa':'#dae4ee'}
       }
       const plane = el.closest('[data-sv-viewer] [data-sv-stage] [data-sv-plane]')
@@ -75,6 +76,7 @@ export async function captureRegion(rect) {
       }
     }
     const focus = hit(cx, cy)
+    if(focus?.kind==='对比画面')return fail('对比中，请回到单图再标注')
     const webHint = '网页内部无法采集，请先截图并打码，点「粘贴图」后按 Ctrl/⌘ V 重新标注'
     if (focus?.kind === '网页') return fail(webHint)
     // Use only the top hit and its structural ancestors. Never inspect a

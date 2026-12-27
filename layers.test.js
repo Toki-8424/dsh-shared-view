@@ -6,6 +6,19 @@ import {replyParts,sourceWarning,badgePosition} from './ui.js'
 const plane={x:-50,y:40,width:600,height:600}
 const stage={left:10,top:40,right:480,bottom:600}
 const size={width:1200,height:600}
+test('两排十个紧邻小框，编号互相避让且保持舞台内，顶部空间不足时改放下方',()=>{
+  const bounds={left:0,top:0,right:291,bottom:242},placed=[]
+  const regions=[37,136].flatMap(y=>Array.from({length:5},(_,i)=>({x:19+52*i,y,w:40,h:32})))
+  for(const rect of regions){
+    const p=badgePosition(rect,bounds,placed,regions)
+    assert.ok(regions.every(b=>p.x+12<b.x||p.x-12>b.x+b.w||p.y+12<b.y||p.y-12>b.y+b.h))
+    assert.ok(p.x>=13&&p.x<=278&&p.y>=13&&p.y<=229)
+    assert.ok(placed.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=26))
+    placed.push(p)
+  }
+  assert.equal(placed[1].y,22);assert.equal(placed[6].y,121)
+  assert.deepEqual(badgePosition({x:71,y:3,w:40,h:32},bounds,[{x:56,y:19}]),{x:91,y:50})
+})
 test('舞台外整框及编号消失，部分进入和边缘点仍显示',()=>{
   const bounds={left:0,top:0,right:300,bottom:200}
   for(const [x,y] of [[-300,100],[300,10],[120,-20],[200,200]])assert.equal(badgePosition({x,y,w:20,h:20},bounds),null)
@@ -58,6 +71,22 @@ test('无法采集的网页不假设层级为页面，允许手选',async()=>{
   const room=createRoom(null,async()=>({image:null,context:'请粘贴截图'}))
   room.setView({sourceId:12,web:true});await room.add({x:5,y:5,w:0,h:0},{width:10,height:10},'共享视窗')
   assert.equal(room.get().rows[0].layer,'手选层级');room.update(1,{layer:'弹窗内菜单'});assert.equal(room.get().rows[0].layer,'弹窗内菜单')
+})
+test('混图模式拒绝标注、发送和恢复共享，退出后旧图按历史位置保留',async()=>{
+  const {room,add,sent}=fixture();await add(0);room.patch({marking:true});room.takeover()
+  room.setView({comparison:true,sourceId:2});room.resume();assert.equal(room.get().paused,true);assert.equal(room.get().marking,false)
+  await room.add({x:1,y:1,w:0,h:0},stage,'共享视窗');await room.send();assert.equal(room.get().rows.length,1);assert.equal(sent.length,0)
+  room.setView({sourceId:3,side:'B'});await room.add({x:1,y:1,w:0,h:0},stage,'共享视窗');await room.send()
+  assert.match(sent[0].text,/历史位置/);assert.match(sent[0].text,/"side":"B"/);assert.deepEqual(sent[0].images,['png','png'])
+})
+test('人工验收逐条、逐批独立可回退，不受模型回执覆盖，不进入请求',async()=>{
+  const {room,add,sent,reply}=fixture();await add(0);await add(10);await room.send()
+  const status=()=>room.get().history.flatMap(b=>b.rows.map(r=>r.stage))
+  const id=room.get().history[0].id
+  for(const stage of room.stages){room.assess(id,0,stage);assert.deepEqual(status(),[stage,'待讨论'])}
+  reply('【01】回复');assert.equal(status()[0],'已完成');await add(0);await room.send()
+  room.assess(id,0,'修改中');room.assess(id,1,'无效');assert.deepEqual(status(),['修改中','待讨论','待讨论'])
+  assert.doesNotMatch(JSON.stringify(sent),/已完成|待讨论|修改中/)
 })
 test('父框按同源空间包含筛选，拒绝循环和异源，撤销删除不重绑',async()=>{
   const {room,add}=fixture()

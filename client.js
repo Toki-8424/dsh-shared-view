@@ -2,6 +2,112 @@
 window.__ModuleLoader__.load({id:'dsh-shared-view',factory(require){
 'use strict';
 const React=require('react');
+const {createEnglish}=(()=>{
+// Only call this on plugin-owned labels. Keep the original values in state,
+// options and messages. Never pass arbitrary element children or user text.
+const labels = Object.freeze({
+  '画面尚未加载，请稍后重试':'View still loading. Try again shortly.',
+  '拖动白色手柄或下方滑条对比，方向键微调。拖动画面或用加减按钮联动缩放。':'Drag the white handle or slider to compare. Use arrow keys to fine-tune. Drag to pan or use +/− to zoom both images.',
+  '共享视窗':'Shared view', '标注':'Annotate', '标注中':'Annotating', '放大画面':'Enlarge view',
+  '调整画面高度 · 标准':'View height · Normal', '调整画面高度 · 放大':'View height · Tall', '调整画面高度 · 紧凑':'View height · Compact',
+  ' · 原图 ':' · Original ', ' · 输入网址':' · Enter URL', '人工验收状态':'Review status', '验收状态':'Review status',
+  '已完成 {0}/{1} · 仅本页内存，刷新清空。':'Done {0}/{1} · Cleared on reload.',
+  'A/B 对比':'Compare A/B', '对比示例':'A/B demo', '选择同尺寸图片 B':'Pick B (same size)',
+  '回到单图 A':'Show A', '回到单图 B':'Show B', '分割位置':'Split position',
+  '改前':'Before', '改后':'After', '对比中，请回到单图再标注':'Show A or B alone to annotate.',
+  'A/B · 联动缩放':'A/B · Linked zoom',
+  '请先打开本机图片 A，再选择同尺寸 B。':'Open local image A, then choose B with the same dimensions.',
+  '尺寸不一致，A 为 {0}×{1}，B 为 {2}×{3}。请选择同尺寸图片。':'A is {0}×{1}, B is {2}×{3}. Choose images with matching dimensions.',
+  '图片 B 无法加载，请重新选择。':'Could not load B. Choose another image.',
+  '待讨论':'To discuss', '已确认':'Confirmed', '修改中':'In progress', '待验收':'In review', '已完成':'Done',
+  '已完成 {0}/{1}':'Done {0}/{1}', '只看未完成':'Open only', '人工验收':'Manual review',
+  '仅本页内存，刷新清空。':'Kept in memory until reload.',
+  '展开核对附图':'Inspect image', '将发送的选区预览':'Preview of the image to send',
+  '核对将发送的附图':'Review image before sending', '将发送的附图':'Image to send', '关闭预览':'Close preview',
+  '原尺寸附图，可滚动查看':'Full-size image. Scroll to inspect.', '将发送的完整选区':'Full selection to send',
+  ' · 即使无图也可能发送域名和端口':' · Host and port may be sent even without an image.',
+  '停止语音':'Stop recording', '语音输入':'Dictate in Chinese', '停止':'Stop', '语音':'Voice',
+  '录音交由 DSH 主机识别':'The DSH host transcribes the recording in Chinese.',
+  '所在层级':'Layer', '手选层级':'Pick layer', '页面':'Page', '弹窗':'Dialog', '菜单':'Menu',
+  '弹窗内菜单':'Dialog menu', '子菜单':'Submenu', '提示层':'Tooltip', '控件类型':'Control type',
+  '区域':'Area', '按钮':'Button', '链接':'Link', '菜单项':'Menu item', '输入框':'Input', '图片':'Image',
+  '文字':'Text', '图标':'Icon', '开关':'Switch', '控件名称':'Control name', '控件名（可选）':'Name (optional)',
+  '父标注':'Parent', '无父标注':'No parent', '父框':'Parent', '父框 {0}':'Parent {0}', '原图':'Original',
+  '未识别内部层级，请手选层级和控件类型。':'Layer unknown. Choose a layer and control type.',
+  '父框须在同一画面先画好，并完整包含本条。':'Draw the parent first on the same view. It must enclose this selection.',
+  '第 {0} 批':'Batch {0}', ' · 追问第 {0} 批【{1}】':' · Follow-up on batch {0}【{1}】',
+  '追问第 {0} 批第 {1} 条':'Follow up on batch {0}, item {1}', '追问第 {0} 批【{1}】':'Follow-up on batch {0}【{1}】',
+  '追问':'Ask', '历史位置 · ':'Earlier view · ', '历史位置':'Earlier view', '查看位置':'See location',
+  ' 待核实':' Pending verification', ' 等待侧边回复…':' Waiting for a reply…', '已接管':'Paused', '共享中':'Sharing',
+  '点这里后按 Ctrl+V 或 ⌘V 粘贴图片':'Click here, then press Ctrl+V or ⌘V to paste an image.', '粘贴图':'Paste',
+  '调整画面高度':'View height', '调整画面高度 · ':'View height · ', '标准':'Normal', '放大':'Zoom in', '紧凑':'Compact',
+  '恢复共享':'Resume sharing', '暂停并接管':'Pause and take control', '恢复 ({0})':'Resume ({0})', '恢复':'Resume', '接管':'Pause',
+  '草稿':'Drafts', '操作画面':'Pan view', '框选':'Box', '点选':'Point', '箭头':'Arrow', '画笔':'Pen',
+  '撤销最后一条':'Undo last mark', '撤销标注 · Ctrl/⌘ Z':'Undo · Ctrl/⌘ Z', '重做标注':'Redo mark', '重做标注 · Ctrl/⌘ Shift Z':'Redo · Ctrl/⌘ Shift Z',
+  '单击定位或拖动标注。按 Esc 退出，草稿保留。':'Click to mark a point or drag to draw. Esc exits and keeps drafts.',
+  '拖入图片或点画面后按 Ctrl/⌘ V。选框、箭头或画笔开始标注。':'Drop an image or click the view and press Ctrl/⌘ V. Choose a box, arrow or pen.',
+  '系统窗口或原生弹窗无法框选？请截图打码后粘贴，再指定层级。':'For system windows or native dialogs, paste a redacted screenshot and choose a layer.',
+  '入口在「更多」里？在开始页打开「更多 → 调整顺序」，将最大行数调至 7。':'Hidden under More? On Start, open More → Reorder and set the row limit to 7.',
+  '编辑中':'Editing', '编辑 {0}':'Edit {0}', '删除 {0}':'Delete {0}', '说说这里想怎么改…':'What should change?',
+  '标注说明':'Note', '正在准备画面…':'Preparing image…', '移除附图':'Remove image', '移除图':'Remove',
+  '已移除附图，仍发送位置、说明和来源标签':'Image removed. Position, note and source label will still be sent.',
+  '只移除图片，来源标签可能含域名和端口':'Only the image is removed. The source label may include the host and port.',
+  '保存并继续标注':'Keep and continue', '随附追问':'Follow-up', '在共享视窗追问…':'Ask a follow-up…', '侧边追问':'Side chat follow-up',
+  ' · 不附当前视图':' · Current view excluded', '不附当前视图':'Current view excluded', '取消关联':'Unlink',
+  '本机草稿与快捷键':'Local drafts and shortcuts',
+  '手动保存仅将本会话说明和追问明文存到本机，覆盖旧副本。图片、位置不保存。发送后副本仍在，请及时清除。恢复到空白追问后请核对。':'Save replaces the local copy with this chat’s notes and questions in plain text. Images and positions are excluded. The copy remains after sending. Clear it manually. Restore into an empty question and review before sending.',
+  '保存文字':'Save text', '恢复文字':'Restore', '清除副本':'Clear copy',
+  '标注模式下聚焦面板，Ctrl/⌘ Z 撤销，配合 Shift 重做。说明或追问框按 Ctrl/⌘ Enter 发送。接管只暂停 AI 展示。':'In annotation mode, focus the panel and press Ctrl/⌘ Z to undo. Add Shift to redo. Ctrl/⌘ Enter sends from a note or question. Pause only suspends AI view changes.',
+  '我已核对恢复的文字，允许发送':'I reviewed the restored text and approve sending it.', '按 Ctrl+V 或 ⌘V 粘贴图片':'Press Ctrl+V or ⌘V to paste an image.',
+  '侧聊继承主会话上下文':'Side chat inherits the main chat context.', ' · 附图 {0} 张，原图文字未打码':' · Images: {0}. Original text is unredacted.',
+  ' · {0} 条无图':' · Without images: {0}', ' · 含追问':' · Includes a follow-up', ' · {0} 条历史位置，按原画面发送':' · Earlier marks: {0}. Sent with their original views.',
+  '统一发送':'Send all', '提交中…':'Sending…', '等待回执…':'Waiting…', '统一发送 ({0})':'Send all ({0})', '发送追问':'Send question', '发送到侧聊 · Ctrl/⌘ Enter':'Send to side chat · Ctrl/⌘ Enter',
+  '无法取得剪贴板图片，请重新复制或选择本机图片。':'Copy the image again or choose a local file.',
+  '剪贴板里没有支持的图片，请复制图片后重试。':'No supported image on the clipboard. Copy an image and retry.',
+  '无法读取剪贴板图片，请试用 ⌘V 或选择本机图片。':'Cannot read the clipboard. Try ⌘V or choose a local file.',
+  '请拖入 PNG、JPEG、WebP、GIF 或 AVIF 图片文件。':'Drop a PNG, JPEG, WebP, GIF or AVIF file.',
+  '离线示意地图':'Offline sample map', 'A 区':'Area A', 'B 区':'Area B', 'C 区':'Area C', '本机图片':'Local image',
+  '请使用 HTTPS 或其他端口的本机开发网址，勿包含账号密码。':'Use HTTPS or a local URL on another port. Omit credentials.',
+  '请选择 32 MB 以内的 PNG、JPEG、WebP、GIF 或 AVIF 图片。':'Choose a PNG, JPEG, WebP, GIF or AVIF up to 32 MB.',
+  '图片无法打开，请重新复制或选择本机图片。':'Could not open the image. Copy it again or choose a local file.',
+  '图片无法加载，请重新选择。':'Could not load the image. Choose another.', '共享视窗内容':'Shared view content',
+  '离线地图':'Offline map', '退出示例':'Exit demo', '图层示例':'Layers demo', '输入网址':'Enter URL', '打开网址':'Open URL',
+  '打开本机图片':'Open local image', 'AI 建议访问':'AI suggests visiting', 'AI 建议访问 ':'AI suggests visiting ',
+  '打开后会连接此地址。':'Opening this URL connects to the site.', '确认打开':'Open site', '取消':'Cancel', '关闭提示':'Dismiss',
+  '共享画面，拖入图片或按 Ctrl+V 或 ⌘V 粘贴图片':'Shared view. Drop an image or paste with Ctrl+V or ⌘V.',
+  '确认':'Confirm', '关闭弹窗':'Close dialog', '打开弹窗':'Open dialog', '示例弹窗':'Sample dialog', '收起菜单':'Hide menu',
+  '更多操作':'More', '示例菜单':'Sample menu', '视图工具':'View tools', '拖动画面':'Pan', '退出标注并操作网页':'Exit annotation and browse',
+  '操作网页':'Browse', '缩小':'Zoom out', '复位并清除 AI 标记':'Reset and clear AI marks',
+  '禁用脚本并重载':'Disable scripts and reload', '允许本次加载运行脚本（含重定向）':'Allow scripts for this load, including redirects',
+  '本次加载允许脚本，含重定向。':'Scripts allowed for this load, including redirects.', '受限预览 · 脚本已禁用。':'Restricted preview · Scripts off.',
+  '网页会变化。请截图打码后点「粘贴图」按 Ctrl/⌘ V 标注。':'Pages can change. Redact a screenshot, click Paste and press Ctrl/⌘ V to annotate.',
+  '已清除本机会话副本，编辑区保留':'Local copy cleared. Editor unchanged.', '请先填写标注说明或追问':'Add a note or question first.',
+  '文字超过 64000 字符，未保存':'Over 64,000 characters. Not saved.', '已保存当前文字快照，不含图片与位置':'Text saved without images or positions.',
+  '编辑区非空，未覆盖':'Editor not empty. Nothing overwritten.', '没有可恢复的本机文字':'No local text to restore.',
+  '已恢复为追问，请核对是否已发送过':'Restored as a question. Check whether it was already sent.',
+  '本机存储不可用或空间不足，操作未完成':'Local storage unavailable or full. Action failed.',
+  '请先结束语音，待识别完成后再画下一条':'Stop recording and wait for transcription before drawing.',
+  '部分展示请求已过期，请让 Eva 重新标注':'Some requests expired. Ask Eva to mark again.',
+  '已切换画面，旧画面的待展示操作已取消':'View changed. Pending actions for the previous view were cancelled.',
+  '已收到侧边回复':'Side chat replied.', '指定条目追问请单独发送，或取消关联后发送本批':'Send the linked question separately or unlink it to send this batch.',
+  '正在提交给侧边对话…':'Sending to side chat…', '提交结果待核实，已保留草稿并阻止重发':'Delivery unknown. Draft kept and resending blocked.',
+  '未发送，草稿已保留':'Not sent. Draft kept.', '录音将交由 DSH 主机识别':'The DSH host will transcribe your recording.',
+  'DSH 主机语音识别不可用。光标已放好，可从系统「编辑」菜单启动听写。':'DSH host transcription unavailable. Start dictation from the system Edit menu.'
+})
+
+function createEnglish(enabled=true) {
+  return (key,...numbers)=>{
+    if(typeof key!=='string'||!Object.hasOwn(labels,key))return key
+    const template=(typeof enabled==='function'?enabled():enabled)?labels[key]:key
+    return template.replace(/\{(\d+)\}/g,(token,index)=>{
+      const value=numbers[index]
+      return Number.isSafeInteger(value)||(typeof value==='string'&&/^\d+$/.test(value))?String(value):token
+    })
+  }
+}
+
+return {createEnglish}})();
+
 const {checkedCommand}=(()=>{
 function checkedCommand(input) {
   if (!input || !['open','mark','pan','zoom','reset'].includes(input.action)) throw Error('不支持此操作')
@@ -93,7 +199,7 @@ function batchFor(rows,question,view,batch=1,reference=null) {
   const lines=rows.map((item,index)=>{
     const {rect,screen,source,label,context,note,tool,image,points}=item
     const parent=rows.findIndex(p=>p.id===item.parentId)
-    const info={source,sourceId:item.sourceId,position:historical(item,view)?'历史位置，禁止在当前画面回指':'标注时位置',label,rect,screen,tool,context,points,viewerRatio:item.ratio,originalPixels:item.pixels,
+    const info={source,sourceId:item.sourceId,side:item.side,position:historical(item,view)?'历史位置，禁止在当前画面回指':'标注时位置',label,rect,screen,tool,context,points,viewerRatio:item.ratio,originalPixels:item.pixels,
       path:rowPath(rows,item),parent:parent<0?undefined:parent+1,image:image?images.push(image):'未附图',note}
     return `【${String(index+1).padStart(2,'0')}】${JSON.stringify(info)}`
   })
@@ -198,9 +304,10 @@ function createRoom(makeDialog,capture,makeVoice,sessionId,storage=()=>globalThi
   }
   async function add(rect,screen,source,points,ratio,pixels){
     if(closed||state.sending||state.uncertain)return
+    if(state.view.comparison)return patch({marking:false,status:'对比中，请回到单图再标注'})
     if(state.recording)return patch({status:'请先结束语音，待识别完成后再画下一条'})
     const id=++serial,view=source==='共享视窗'?state.view:null
-    const item={id,rect,screen,source,points,ratio,pixels,sourceId:view?.sourceId,note:'',label:view?.label||source,tool:points?state.tool:rect.w?'框选':'点选',loading:true}
+    const item={id,rect,screen,source,points,ratio,pixels,sourceId:view?.sourceId,side:view?.side,note:'',label:view?.label||source,tool:points?state.tool:rect.w?'框选':'点选',loading:true}
     patch({rows:[...state.rows,item],redo:[],selected:id,status:''})
     let shot
     try{shot=await capture(rect)}catch{}
@@ -234,12 +341,14 @@ function createRoom(makeDialog,capture,makeVoice,sessionId,storage=()=>globalThi
     patch({paused:true,command:null,waiting:queue.length})
   }
   function setView(view){
+    if(view.comparison&&state.marking)patch({marking:false})
     if((state.paused||state.view.web)&&queue.length&&state.view.sourceId!==undefined&&view.sourceId!==state.view.sourceId){
       queue=[]
       patch({view,waiting:0,status:'已切换画面，旧画面的待展示操作已取消'})
     }else patch({view})
   }
   function resume(){
+    if(state.view.comparison)return
     patch({paused:false,waiting:0})
     pump()
   }
@@ -248,14 +357,20 @@ function createRoom(makeDialog,capture,makeVoice,sessionId,storage=()=>globalThi
     patch({history:state.history.map(h=>h.id===id?{...h,text,done}:h),busy:!done,...(done?{active:null}:{} ),
       ...(done&&state.uncertain?{uncertain:false,rows:[],redo:[],selected:null,question:'',reference:null,review:false,marking:false,status:'已收到侧边回复'}:{})})
   }
+  const stages=['待讨论','已确认','修改中','待验收','已完成']
+  function assess(batchId,index,stage){
+    if(closed||!stages.includes(stage))return
+    patch({history:state.history.map(batch=>batch.id!==batchId?batch:{...batch,rows:batch.rows.map((r,i)=>i===index?{...r,stage}:r)})})
+  }
   async function send(){
+    if(state.view.comparison)return
     if(locked()||state.review===true||state.busy||state.rows.some(r=>r.loading))return
     checkAnchors()
     const {rows,question,view,reference}=state
     if(!rows.length&&!question.trim())return
     if(reference&&(rows.length||!question.trim()))return patch({status:'指定条目追问请单独发送，或取消关联后发送本批'})
     const batch=state.history.length+1,id=String(++serial),request=batchFor(rows,question,view,batch,reference)
-    const history=[...state.history,{id,batch,reference,question,rows:rows.map(r=>({label:r.label,note:r.note,path:rowPath(rows,r),historical:historical(r,view)})),text:'',done:false}]
+    const history=[...state.history,{id,batch,reference,question,rows:rows.map(r=>({label:r.label,side:r.side,stage:stages[0],note:r.note,path:rowPath(rows,r),historical:historical(r,view)})),text:'',done:false}]
     patch({sending:true,busy:true,active:id,history,status:'正在提交给侧边对话…'})
     try{
       dialog??=makeDialog({onStatus:status=>patch({status}),onReply:reply,onCommand:command})
@@ -285,7 +400,7 @@ function createRoom(makeDialog,capture,makeVoice,sessionId,storage=()=>globalThi
       onEnd(){if(speech===rec){speech=null;patch({recording:false})}}})
     }catch{stop();patch({status:hint})}
   }
-  return {get,patch,update,select,remove,add,send,dictate,stop,command,takeover,resume,setView,undo,redo,localDraft,invalidatePositions,checkAnchors,
+  return {get,patch,update,select,remove,add,send,dictate,stop,command,takeover,resume,setView,undo,redo,localDraft,invalidatePositions,checkAnchors,assess,stages,
     subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
     dispose(){closed=true;listeners.clear();stop();clearTimeout(scheduled);dialog?.dispose()}}
 }
@@ -374,7 +489,7 @@ function bindImagePaste(panel,accept,show,notify){
   }
 }
 
-function createViewer(React) {
+function createViewer(React,t=(s,...n)=>s.replace(/\{(\d+)\}/g,(_,i)=>n[i])) {
   const {createElement: h, useState, useEffect, useRef} = React
   const home = {scale: 1, x: .5, y: .5, marks: []}
   const map = {kind: 'map', label: '离线示意地图', src: ''}
@@ -413,22 +528,24 @@ function createViewer(React) {
     }
   }
 
-  function terrain() {
+  function terrain(after=false) {
     const line = (d, stroke, strokeWidth) => h('path', {d, stroke, strokeWidth, fill: 'none'})
     const label = (x, y, text, fontSize = 17) => h('text', {x, y, fontSize, fill: '#dce6da'}, text)
     const river = 'M241 -30 C197 120 429 89 343 249 L258 391'
-    return h('svg', {xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 720 360', preserveAspectRatio: 'none', width: '100%', height: '100%', role: 'img', 'aria-label': '离线示意地图'},
-      h('rect', {x: 0, y: 0, width: 720, height: 360, fill: '#192d2d'}),
+    return h('svg', {xmlns: 'http://www.w3.org/2000/svg', viewBox: '0 0 720 360', preserveAspectRatio: 'none', width: '100%', height: '100%', role: 'img', 'aria-label': t('离线示意地图')},
+      h('rect', {x: 0, y: 0, width: 720, height: 360, fill: after?'#21453e':'#192d2d'}),
       ...Array.from({length: 54}, (_, i) => {
         const y = i * 9 - 70
         return line(`M-8 ${y} C110 ${y + 141} 162 ${y - 135} 293 ${y} S510 ${y + 38} 577 ${y - 13} S642 ${y - 68} 735 ${y - 31}`, '#233b39', 1)
       }),
-      line(river, '#426879', 42), line(river, '#31586c', 35),
+      line(river, '#426879', 42), line(river, after?'#3c91af':'#31586c', 35),
       ...['M530 -8 Q440 172 564 373', 'M-8 254 Q156 208 205 373', 'M150 376 C268 210 501 463 544 296 Q557 196 726 224'].flatMap(d => [line(d, '#111d21', 8), line(d, '#a09879', 4)]),
-      label(95, 212, 'A 区'), label(589, 158, 'B 区'), label(205, 340, 'C 区'), label(19, 338, '离线示意地图', 14),
+      ...(after?[line('M75 285 Q225 123 415 152 T665 86','#13333c',21),line('M75 285 Q225 123 415 152 T665 86','#7eecbe',11),
+        ...[[75,285],[414,152],[665,86]].map(([cx,cy])=>h('circle',{cx,cy,r:11,fill:'#173a34',stroke:'#9effdc',strokeWidth:6}))]:[]),
+      label(95, 212, t('A 区')), label(589, 158, t('B 区')), label(205, 340, t('C 区')), label(19, 338, t('离线示意地图'), 14),
       ...[[155, 251], [469, 165], [498, 185], [528, 271]].map(([cx, cy]) => h('circle', {cx, cy, r: 8, stroke: '#101718', strokeWidth: 4, fill: '#ffce40'})))
   }
-  const localMap = terrain()
+  const localMap = terrain(),afterMap=terrain(true)
   const css = `
     [data-sv-viewer]{--sv-panel:var(--dsw-alias-bg-layer-1,#141515);--sv-line:var(--dsw-alias-border-l2,#474747);--sv-hover:var(--dsw-alias-interactive-bg-hover,#8882);width:100%;height:100%;min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px;color:var(--dsw-alias-label-primary,#ededed);font:14px/1.45 system-ui,sans-serif}
     [data-sv-viewer] *{box-sizing:border-box}
@@ -454,8 +571,8 @@ function createViewer(React) {
     return h('svg', {width: 17, height: 17, viewBox: '0 0 24 24', 'aria-hidden': true, style: {flex: 'none'}},
       h('path', {d, stroke: 'currentColor', strokeWidth: 1.7, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round'}))
   }
-  function button(name, onClick, child = name) {
-    return h('button', {type: 'button', title: name, 'aria-label': name, onClick}, child)
+  function button(name, onClick, child = t(name)) {
+    return h('button', {type: 'button', title: t(name), 'aria-label': t(name), 'data-sv-action':name,onClick}, child)
   }
   return function Viewer({command, onChange, onTakeover, paused,panelRef,visible,initialSourceId=0,marking=false,onExitMarking}) {
     const [source, setSource] = useState(map)
@@ -469,9 +586,12 @@ function createViewer(React) {
     const [scripts, setScripts] = useState(false)
     const [sourceId, setSourceId] = useState(initialSourceId)
     const [frameId,setFrameId]=useState(0)
-    const [demo,setDemo]=useState(0)
+    const [demo,setDemo]=useState(0),[side,setSide]=useState(null)
     const [box,setBox]=useState(null)
     const [natural,setNatural]=useState(null)
+    const [comparison,setComparison]=useState(null),[split,setSplit]=useState(50)
+    const secondPicker=useRef(null),loadingB=useRef(null)
+    const divider=useRef(null),slider=useRef(null)
     const image=source.kind==='image'||source.kind==='remote'
     // Keep the plane itself exactly on the contained bitmap. Its percentages
     // are then image-relative for AI marks, zoom, drag and yellow selections.
@@ -492,12 +612,68 @@ function createViewer(React) {
     const {x, y, scale, marks} = view
     const web = source.kind === 'web'
     const context = `${source.origin || source.label} · 缩放 ${percent(scale)} · 中心 ${percent(x)}, ${percent(y)} · 标记 ${marks.length} 处`
-    useEffect(() => { onChange?.({label: source.label, context, sourceId, x, y, scale,web}) }, [source, context, sourceId, x, y, scale])
+    useEffect(() => { onChange?.({label: source.label, context, sourceId, x, y, scale,web,comparison:!!comparison,side}) }, [source, context, sourceId, x, y, scale,comparison,side])
     useEffect(() => () => {
       if (source.kind === 'image') URL.revokeObjectURL(source.src)
     }, [source])
+    function cancelB(){
+      const item=loadingB.current
+      if(item){loadingB.current=null;item.probe.onload=item.probe.onerror=null;URL.revokeObjectURL(item.src)}
+    }
+    useEffect(()=>()=>cancelB(),[visible])
+    useEffect(()=>()=>{if(comparison?.src)URL.revokeObjectURL(comparison.src)},[comparison])
+    function compare(next){
+      take();onExitMarking?.();setDemo(0);invalidate();setSplit(50);setSide(null);setComparison(next)
+      if(!image)setView(home)
+    }
+    function adjustDivider(e){
+      if(divider.current!==e.pointerId)return
+      const bounds=e.currentTarget.parentElement.getBoundingClientRect()
+      if(bounds.width)setSplit(Math.round(100*clamp((e.clientX-bounds.left)/bounds.width,.5)))
+    }
+    function startDivider(e){
+      if(e.button!==0||!e.isPrimary||divider.current!==null)return
+      e.preventDefault();e.stopPropagation()
+      e.currentTarget.setPointerCapture(e.pointerId)
+      divider.current=e.pointerId
+      slider.current?.focus({preventScroll:true})
+      adjustDivider(e)
+    }
+    const endDivider=e=>{if(divider.current===e.pointerId)divider.current=null}
+    function chooseB(event){
+      const file=event.target.files?.[0];event.target.value=''
+      cancelB()
+      if(!file||!natural||source.kind!=='image')return
+      if(!accept.split(',').includes(file.type)||!file.size||file.size>32*1024*1024)return setError(t('请选择 32 MB 以内的 PNG、JPEG、WebP、GIF 或 AVIF 图片。'))
+      const failed=()=>{cancelB();setError(t('图片 B 无法加载，请重新选择。'))}
+      try{
+        const probe=new Image(),src=URL.createObjectURL(file)
+        loadingB.current={probe,src}
+        probe.onerror=()=>{if(loadingB.current?.probe===probe)failed()}
+        probe.onload=()=>{
+          if(loadingB.current?.probe!==probe)return
+          if(probe.naturalWidth!==natural.width||probe.naturalHeight!==natural.height){
+            cancelB();setError(t('尺寸不一致，A 为 {0}×{1}，B 为 {2}×{3}。请选择同尺寸图片。',natural.width,natural.height,probe.naturalWidth,probe.naturalHeight));return
+          }
+          loadingB.current=null;probe.onload=probe.onerror=null;compare({src,file})
+        }
+        probe.src=src
+      }catch{failed()}
+    }
+    function single(side){
+      take()
+      divider.current=null
+      if(side==='B'&&comparison.file){
+        try{open({kind:'image',label:'本机图片',src:URL.createObjectURL(comparison.file),side},{...view,marks:[]})}
+        catch{setError(t('图片 B 无法加载，请重新选择。'))}
+      }else if(image){
+        setComparison(null);setSide('A');invalidate()
+      }else open({...map,after:side==='B',side},{...view,marks:[]})
+    }
 
     function open(next, initial = home) {
+      divider.current=null
+      cancelB();setComparison(null);setSide(next.side||null)
       drag.current = null
       setBox(null);setNatural(null)
       setDemo(0)
@@ -530,12 +706,12 @@ function createViewer(React) {
     useEffect(() => {
       if (!command?.id || command.id === last.current) return
       last.current = command.id
-      if (paused || drag.current) return
+      if (paused || drag.current || comparison) return
       if (command.action === 'open') {
         if (command.url == null || command.url === '') return open(map)
         const target = website(command.url)
         setPending(target && {target, view: home})
-        setError(target ? '' : '请使用 HTTPS 或其他端口的本机开发网址，勿包含账号密码。')
+        setError(target ? '' : t('请使用 HTTPS 或其他端口的本机开发网址，勿包含账号密码。'))
       } else if (pending) {
         setPending(previous => previous && {...previous, view: move(previous.view, command)})
       } else {
@@ -545,17 +721,17 @@ function createViewer(React) {
     }, [command?.id, paused])
 
     useEffect(()=>{
-      if(visible&&panelRef?.current)return bindImagePaste(panelRef.current,accept,showLocal,setError)
+      if(visible&&panelRef?.current)return bindImagePaste(panelRef.current,accept,showLocal,message=>setError(t(message)))
     },[panelRef,visible])
     function showLocal(file) {
       if (!file) return
       if (!accept.split(',').includes(file.type) || !file.size || file.size > 32 * 1024 * 1024) {
-        setError('请选择 32 MB 以内的 PNG、JPEG、WebP、GIF 或 AVIF 图片。')
+        setError(t('请选择 32 MB 以内的 PNG、JPEG、WebP、GIF 或 AVIF 图片。'))
         return
       }
       take()
-      try {open({kind: 'image', label: '本机图片', src: URL.createObjectURL(file)})}
-      catch {setError('图片无法打开，请重新复制或选择本机图片。')}
+      try {open({kind: 'image', label: '本机图片', src: URL.createObjectURL(file),side:'A'})}
+      catch {setError(t('图片无法打开，请重新复制或选择本机图片。'))}
     }
     function choose(event) {
       const file = event.target.files?.[0]
@@ -567,7 +743,7 @@ function createViewer(React) {
       take()
       const target = website(address.trim())
       if (target) open(target)
-      else setError('请使用 HTTPS 或其他端口的本机开发网址，勿包含账号密码。')
+      else setError(t('请使用 HTTPS 或其他端口的本机开发网址，勿包含账号密码。'))
     }
     function start(event) {
       if (event.button !== 0 || interactive || drag.current) return
@@ -605,36 +781,44 @@ function createViewer(React) {
           setNatural({stage:img.parentElement.parentElement,width:img.naturalWidth,height:img.naturalHeight})
         },
         'data-sv-external': source.kind === 'remote' ? '' : undefined,
-        onError: () => setError('图片无法加载，请重新选择。')}) : localMap
-    return h('section', {'data-sv-viewer': '', 'aria-label': '共享视窗内容'},
+        onError: () => setError(t('图片无法加载，请重新选择。'))}) : source.after&&!comparison?afterMap:localMap
+    const planeStyle={...(image&&box?{left:box.x,top:box.y,width:box.width,height:box.height,right:'auto',bottom:'auto'}:{}),
+      transform:`translate(${percent(.5-x*scale)}, ${percent(.5-y*scale)}) scale(${scale})`,cursor:interactive?'auto':'grab',touchAction:interactive?'auto':'none'}
+    return h('section', {'data-sv-viewer': '', 'data-sv-comparison':comparison?'':undefined,'aria-label': t('共享视窗内容')},
       h('style', null, css),
-      h('form', {onSubmit: submit},
+      comparison?h('div',{className:'sv-compare-actions'},button('回到单图 A',()=>single('A')),button('回到单图 B',()=>single('B'))):h('form', {onSubmit: submit},
         button('离线地图', () => { take(); open(map) }, icon('M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15')),
         source.kind==='map'&&button(demo?'退出示例':'图层示例',()=>demoLevel(demo?0:1)),
         h('label', null, icon('M9 15l6-6 M8 11l-2 2a4 4 0 005 6l3-3 M16 13l3-3a4 4 0 00-6-6l-3 3'),
           h('input', {style: {flex: 1}, type: 'text', inputMode: 'url', autoComplete: 'off', spellCheck: false,
-            'aria-label': '输入网址', placeholder: `${source.label} · 输入网址`, value: address, maxLength: 4096,
+            'aria-label': t('输入网址'), placeholder: `${side?side+' · ':''}${source.origin?source.label:t(source.label)} · ${t('输入网址')}`, value: address, maxLength: 4096,
             onChange: e => { take(); setAddress(e.target.value) }}),
-          h('button', {type: 'submit', 'aria-label': '打开网址', title: '打开网址'}, icon('M4 12h16 M14 6l6 6-6 6'))),
+          h('button', {type: 'submit', 'aria-label': t('打开网址'), title: t('打开网址')}, icon('M4 12h16 M14 6l6 6-6 6'))),
         h('input', {hidden: true, ref: picker, type: 'file', accept, onChange: choose}),
+        h('input',{hidden:true,ref:secondPicker,type:'file',accept,'aria-label':t('选择同尺寸图片 B'),onChange:chooseB}),
+        source.kind==='map'&&button('对比示例',()=>compare({map:true}),'A/B'),
+        source.kind==='image'&&button('选择同尺寸图片 B',()=>natural?secondPicker.current?.click():setError(t('画面尚未加载，请稍后重试')),'A/B'),
         button('打开本机图片', () => picker.current?.click(), icon('M3 4h18v16H3z M3 16l6-6 6 6 3-3 3 3 M15 8h1'))),
-      pending && h('div', {role: 'alert'}, h('strong', null, `AI 建议访问 ${pending.target.label}`),
-        h('div', {dir: 'ltr'}, pending.target.src), '打开后会连接此地址。', h('br'),
+      pending && h('div', {role: 'alert'}, h('strong', null, t('AI 建议访问 '),pending.target.label),
+        h('div', {dir: 'ltr'}, pending.target.src), t('打开后会连接此地址。'), h('br'),
         button('确认打开', () => open(pending.target, pending.view)), button('取消', take)),
       error && h('div', {role: 'alert'}, error, button('关闭提示', () => setError(''))),
-      h('div', {'data-sv-stage': '',tabIndex:0,'aria-label':'共享画面，拖入图片或按 Ctrl+V 或 ⌘V 粘贴图片'},
-        h('div', {'data-sv-plane': '', style: {...(image&&box?{left:box.x,top:box.y,width:box.width,height:box.height,right:'auto',bottom:'auto'}:{}),
-          transform: `translate(${percent(.5 - x * scale)}, ${percent(.5 - y * scale)}) scale(${scale})`,
-          cursor: interactive ? 'auto' : 'grab', touchAction: interactive ? 'auto' : 'none'},
+      h('div', {'data-sv-stage': '',tabIndex:0,'aria-label':t('共享画面，拖入图片或按 Ctrl+V 或 ⌘V 粘贴图片')},
+        h('div', {'data-sv-plane': '', style:planeStyle,
           onPointerDown: start, onPointerMove: pan, onLostPointerCapture: () => { drag.current = null }}, surface,
           !!demo&&h('div',{'data-sv-demo':'',onPointerDown:e=>e.stopPropagation()},
-            h('div',{className:'sv-demo-page'},h('b',null,'页面'),button('确认',()=>demoLevel(2)),button(demo>1?'关闭弹窗':'打开弹窗',()=>demoLevel(demo>1?1:2))),
-            demo>1&&h('div',{role:'dialog','aria-label':'示例弹窗'},
-              h('div',null,h('b',null,'弹窗'),button('确认',()=>demoLevel(1)),button(demo>2?'收起菜单':'更多操作',()=>demoLevel(demo>2?2:3))),
-              demo>2&&h('div',{role:'menu','aria-label':'示例菜单'},h('b',null,'菜单'),button('确认',()=>demoLevel(2))))),
+            h('div',{className:'sv-demo-page'},h('b',null,t('页面')),button('确认',()=>demoLevel(2)),button(demo>1?'关闭弹窗':'打开弹窗',()=>demoLevel(demo>1?1:2))),
+            demo>1&&h('div',{role:'dialog','aria-label':t('示例弹窗')},
+              h('div',null,h('b',null,t('弹窗')),button('确认',()=>demoLevel(1)),button(demo>2?'收起菜单':'更多操作',()=>demoLevel(demo>2?2:3))),
+              demo>2&&h('div',{role:'menu','aria-label':t('示例菜单')},h('b',null,t('菜单')),button('确认',()=>demoLevel(2))))),
           ...marks.map((m, i) => h('div', {key: i, 'data-sv-mark': '', style: {visibility:image&&!box?'hidden':'visible',left: percent(m.x), top: percent(m.y), width: percent(m.w), height: percent(m.height), borderWidth: 2 / scale}},
             h('span', {style: {transform: `scale(${1 / scale})`}}, m.text || String(i + 1).padStart(2, '0'))))),
-        h('aside', {'aria-label': '视图工具'},
+        comparison&&h('div',{className:'sv-side-b',style:{clipPath:`inset(0 0 0 ${split}%)`}},
+          h('div',{className:'sv-twin',style:planeStyle},comparison.map?afterMap:h('img',{src:comparison.src,alt:'B',draggable:false}))),
+        comparison&&h('div',{className:'sv-split',style:{left:`${split}%`},'aria-hidden':true,
+          onPointerDown:startDivider,onPointerMove:adjustDivider,onPointerUp:endDivider,onPointerCancel:endDivider,onLostPointerCapture:endDivider}),
+        comparison&&h('div',{className:'sv-ab'},h('b',null,'A · ',t('改前')),h('b',null,'B · ',t('改后'))),
+        h('aside', {'aria-label': t('视图工具')},
           web && button(interactive ? '拖动画面' : marking ? '退出标注并操作网页' : '操作网页', () => {
             take();invalidate()
             if(marking)onExitMarking?.()
@@ -643,10 +827,12 @@ function createViewer(React) {
           button('缩小', () => adjust({action: 'zoom', scale: scale / 1.5}), icon('M5 12h14')),
           button('复位并清除 AI 标记', () => adjust({action: 'reset'}), percent(scale)),
           button('放大', () => adjust({action: 'zoom', scale: scale * 1.5}), icon('M5 12h14 M12 5v14')))),
+      comparison&&h('label',{className:'sv-slider'},'A',h('input',{ref:slider,type:'range',min:0,max:100,step:1,value:split,'aria-label':t('分割位置'),'aria-valuetext':`A ${split}% · B ${100-split}%`,onChange:e=>setSplit(Number(e.target.value))}),'B'),
+      comparison&&h('small',null,t('对比中，请回到单图再标注')),
       web && h('small', null,
         (interactive || scripts) && button(scripts ? '禁用脚本并重载' : '允许本次加载运行脚本（含重定向）', () => { take();invalidate(); setScripts(!scripts) }),
-        scripts ? '本次加载允许脚本，含重定向。' : '受限预览 · 脚本已禁用。',
-        '网页会变化。请截图打码后点「粘贴图」按 Ctrl/⌘ V 标注。'))
+        t(scripts ? '本次加载允许脚本，含重定向。' : '受限预览 · 脚本已禁用。'),
+        t('网页会变化。请截图打码后点「粘贴图」按 Ctrl/⌘ V 标注。')))
   }
 }
 
@@ -699,10 +885,11 @@ async function captureRegion(rect) {
     }
     const roles = [ ['button,[role="button"]','按钮'], ['a,[role="link"]','链接'], ['nav,[role="navigation"]','导航'], ['aside','侧栏'], ['header','顶栏'], ['footer','底栏'], ['dialog,[role="dialog"]','弹窗'], ['main','主区域'] ]
     function describe(el) {
+      if(el.closest('[data-sv-comparison]'))return {kind:'对比画面',color:'#596679'}
       if (el.closest(blocked) || el.isContentEditable) return { kind: '已遮挡', color: '#596679' }
       if(el.closest('[data-sv-demo]')){
         const button=el.closest('button')
-        const action=['确认','打开弹窗','关闭弹窗','更多操作','收起菜单'].find(n=>n===button?.getAttribute('aria-label'))
+        const action=['确认','打开弹窗','关闭弹窗','更多操作','收起菜单'].find(n=>n===button?.getAttribute('data-sv-action'))
         return {kind:action||'示例区域',action,color:action?'#fce4aa':'#dae4ee'}
       }
       const plane = el.closest('[data-sv-viewer] [data-sv-stage] [data-sv-plane]')
@@ -729,6 +916,7 @@ async function captureRegion(rect) {
       }
     }
     const focus = hit(cx, cy)
+    if(focus?.kind==='对比画面')return fail('对比中，请回到单图再标注')
     const webHint = '网页内部无法采集，请先截图并打码，点「粘贴图」后按 Ctrl/⌘ V 重新标注'
     if (focus?.kind === '网页') return fail(webHint)
     // Use only the top hit and its structural ancestors. Never inspect a
@@ -1179,14 +1367,14 @@ function panelShortcut(e,room,visible){
   if(action){e.preventDefault();e.stopPropagation();action()}
 }
 
-function attachmentPreview(h,ref,image){
+function attachmentPreview(h,ref,image,t=s=>s){
   return h('div',{className:'sv-preview'},
-    h('button',{type:'button',className:'sv-shot','aria-label':'展开核对附图','aria-haspopup':'dialog',title:'展开核对附图',onClick:()=>ref.current?.showModal()},
-      h('img',{src:image,alt:'将发送的选区预览'})),
-    h('dialog',{ref,className:'sv-lightbox','aria-label':'核对将发送的附图'},
-      h('div',{className:'sv-line'},h('strong',{className:'sv-fill'},'将发送的附图'),
-        h('button',{type:'button',onClick:()=>ref.current?.close()},'关闭预览')),
-      h('div',{className:'sv-original',tabIndex:0,'aria-label':'原尺寸附图，可滚动查看'},h('img',{src:image,alt:'将发送的完整选区'}))))
+    h('button',{type:'button',className:'sv-shot','aria-label':t('展开核对附图'),'aria-haspopup':'dialog',title:t('展开核对附图'),onClick:()=>ref.current?.showModal()},
+      h('img',{src:image,alt:t('将发送的选区预览')})),
+    h('dialog',{ref,className:'sv-lightbox','aria-label':t('核对将发送的附图')},
+      h('div',{className:'sv-line'},h('strong',{className:'sv-fill'},t('将发送的附图')),
+        h('button',{type:'button',onClick:()=>ref.current?.close()},t('关闭预览'))),
+      h('div',{className:'sv-original',tabIndex:0,'aria-label':t('原尺寸附图，可滚动查看')},h('img',{src:image,alt:t('将发送的完整选区')}))))
 }
 
 function sourceWarning({rows,question,view,reference}){
@@ -1195,17 +1383,27 @@ function sourceWarning({rows,question,view,reference}){
   return website||(question&&/^https?:/.test(view.context))?' · 即使无图也可能发送域名和端口':''
 }
 
-function badgePosition(r,bounds){
+function badgePosition(r,bounds,placed=[],regions=[]){
   if(bounds&&(r.x>=bounds.right||r.y>=bounds.bottom||
     (r.w?r.x+r.w<=bounds.left:r.x<bounds.left)||(r.h?r.y+r.h<=bounds.top:r.y<bounds.top)))return null
-  if(!bounds||(r.w>=70&&r.h>=36))return {x:r.x+12,y:Math.max(14,r.y)}
+  const original={x:r.x+12,y:Math.max(14,r.y)}
+  if(!bounds)return original
   const clamp=(v,min,max)=>Math.max(min,Math.min(v,max))
   const {left,right,top,bottom}=bounds
   const y=clamp(r.y+r.h/2,top+13,bottom-13)
-  if(r.x-28>=left&&r.x<=right)return {x:r.x-15,y}
-  if(r.x+r.w+28<=right&&r.x+r.w>=left)return {x:r.x+r.w+15,y}
   const x=clamp(r.x+r.w/2,left+13,right-13)
-  return {x,y:clamp(r.y-28>=top?r.y-15:r.y+r.h+15,top+13,bottom-13)}
+  const west={x:r.x-15,y},east={x:r.x+r.w+15,y}
+  const north={x,y:r.y-15},south={x,y:r.y+r.h+15}
+  const preferred=r.w>=70&&r.h>=36?original:r.x-28>=left?west:r.x+r.w+28<=right?east:
+    {x,y:clamp(r.y-28>=top?north.y:south.y,top+13,bottom-13)}
+  const candidates=[preferred,north,south,west,east].filter(p=>p.x>=left+13&&p.x<=right-13&&p.y>=top+13&&p.y<=bottom-13)
+  const free=p=>placed.every(b=>Math.hypot(b.x-p.x,b.y-p.y)>=26)
+  // Check even later selections before drawing the first number. A containing
+  // parent is allowed to surround its child's badge.
+  const clear=p=>regions.every(b=>b===r||
+    (b.x<=r.x&&b.y<=r.y&&b.x+b.w>=r.x+r.w&&b.y+b.h>=r.y+r.h)||
+    Math.hypot(p.x-clamp(p.x,b.x,b.x+b.w),p.y-clamp(p.y,b.y,b.y+b.h))>=13)
+  return candidates.find(p=>free(p)&&clear(p))||candidates.find(free)||candidates[0]||{x,y}
 }
 
 function replyParts(batch,split){
@@ -1221,13 +1419,13 @@ function replyParts(batch,split){
 function client(React,ctx,css,createRoom,region,splitReply,createViewer,captureRegion,createDialog,createVoice) {
   const {createElement:h,useEffect,useRef,useState,useLayoutEffect,useSyncExternalStore}=React
   const slots=ctx.slots,side=ctx.sidebarRight,kind='eva-shared-view',id='dsh-shared-view'
-  const Viewer=createViewer(React),rooms=new Map(),loaded=Date.now()
+  const rooms=new Map(),loaded=Date.now()
   const locale='evaSharedViewV2'
   ctx.effect(()=>ctx.locale.register(locale,{
-    zh:{title:'共享视窗',description:'和 Eva 一起查看、标注和操作',mark:'标注',active:'标注中'},
-    en:{title:'Shared view',description:'Explore and annotate with Eva',mark:'Annotate',active:'Annotating'}
+    zh:{lang:'zh',title:'共享视窗',description:'和 Eva 一起查看、标注和操作',mark:'标注',active:'标注中'},
+    en:{lang:'en',title:'Shared view',description:'Explore and annotate with Eva',mark:'Annotate',active:'Annotating'}
   }))
-  const t=ctx.locale.bind(locale)
+  const loc=ctx.locale.bind(locale),t=createEnglish(()=>loc('lang')==='en'),Viewer=createViewer(React,t)
   function getRoom(sessionId){
     if(!rooms.has(sessionId))rooms.set(sessionId,createRoom(callbacks=>createDialog(ctx,sessionId,callbacks),captureRegion,()=>createVoice(ctx),sessionId))
     return rooms.get(sessionId)
@@ -1245,7 +1443,7 @@ function client(React,ctx,css,createRoom,region,splitReply,createViewer,captureR
     return true
   }
   function Eye({size=19}){return h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true,style:{color:'var(--dsw-alias-accent-primary,#bddb39)',flexShrink:0}},h('path',{d:'M2 7V2h5m10 0h5v5m0 10v5h-5M7 22H2v-5M2 12Q12 0 22 12Q12 24 2 12Z'}),h('circle',{cx:12,cy:12,r:2.8}))}
-  const button=(name,doIt,glyph=name,more={})=>h('button',{type:'button',title:name,'aria-label':name,onClick:doIt,...more},glyph)
+  const button=(name,doIt,glyph=t(name),more={})=>h('button',{type:'button',title:t(name),'aria-label':t(name),onClick:doIt,...more},glyph)
   const paths={
     操作画面:'M4 3l16 10-7 1-3 7z',框选:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',箭头:'M5 19L19 5M8 5h11v11',
     画笔:'M4 16L16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4M4 16l4 4',撤销:'M9 4L3 10l6 6M4 10h10a6 6 0 0 1 6 6v3',重做:'M15 4l6 6-6 6m5-6H10a6 6 0 0 0-6 6v3',
@@ -1257,7 +1455,7 @@ function client(React,ctx,css,createRoom,region,splitReply,createViewer,captureR
   const no=n=>String(n+1).padStart(2,'0')
   function Guide({useTabInfo,sessionId}){
     const {tab}=useTabInfo()
-    return button(t('title'),()=>show(sessionId,tab),[h(Eye,{key:0,size:24}),h('span',{key:1},h('b',null,t('title')),h('small',null,t('description')))],{className:'sv-card'})
+    return button(loc('title'),()=>show(sessionId,tab),[h(Eye,{key:0,size:24}),h('span',{key:1},h('b',null,loc('title')),h('small',null,loc('description')))],{className:'sv-card'})
   }
   function Header({sessionId,useProjection}){
     const [room,s]=useRoom(sessionId),incoming=useProjection('sharedViewV1')
@@ -1267,16 +1465,19 @@ function client(React,ctx,css,createRoom,region,splitReply,createViewer,captureR
       for(const cmd of incoming?.commands||[])if(cmd.at>=loaded&&room.command(cmd))reveal=true
       if(reveal)show(sessionId)
     },[room,incoming,sessionId])
-    return button(t(s.marking?'active':'mark'),()=>{
+    return button(loc(s.marking?'active':'mark'),()=>{
       if(s.marking)return room.patch({marking:false})
+      if(s.view.comparison){show(sessionId);return room.patch({status:t('对比中，请回到单图再标注')})}
       if(show(sessionId))room.patch({marking:true})
-    },[icon('画笔'),t(s.marking?'active':'mark')],{className:'sv-trigger','data-sv-ui':'','aria-pressed':s.marking,ref:node=>{room.trigger=node}})
+    },[icon('画笔'),loc(s.marking?'active':'mark')],{className:'sv-trigger','data-sv-ui':'','aria-pressed':s.marking,ref:node=>{room.trigger=node}})
   }
   function Panel({useTabInfo,sessionId}){
     const {tab}=useTabInfo(),[room,s]=useRoom(sessionId),root=useRef(),editor=useRef(),list=useRef(),follow=useRef()
     const locked=!!(s.sending||s.uncertain),selection=s.rows.find(r=>r.id===s.selected),hold=locked||s.recording
     const [pasteHint,setPasteHint]=useState(false)
     const [height,setHeight]=useState(0)
+    const [openOnly,setOpenOnly]=useState(false)
+    const all=s.history.flatMap(batch=>batch.rows),done=all.filter(r=>r.stage==='已完成').length
     const preview=useRef(null)
     useEffect(()=>{setPasteHint(false)},[s.view.sourceId,tab.visible])
     useLayoutEffect(()=>{
@@ -1286,15 +1487,23 @@ function client(React,ctx,css,createRoom,region,splitReply,createViewer,captureR
       return ()=>{room.panel=null;room.stop();room.patch({marking:false,visible:false})}
     },[tab.visible,room])
     useLayoutEffect(()=>{
-      if(selection&&tab.visible){editor.current?.focus({preventScroll:true});editor.current?.closest('article')?.scrollIntoView({block:'nearest'})}
+      if(!selection||!tab.visible||!editor.current)return
+      const node=editor.current
+      node.focus({preventScroll:true})
+      const reveal=()=>{if(node.ownerDocument.activeElement===node)node.scrollIntoView({block:'nearest',inline:'nearest'})}
+      reveal()
+      const observer=new ResizeObserver(reveal)
+      observer.observe(list.current);observer.observe(node.closest('article'))
+      return ()=>observer.disconnect()
     },[s.selected,tab.visible])
-    useEffect(()=>{if(!s.rows.length&&list.current)list.current.scrollTop=list.current.scrollHeight},[s.history,s.rows.length])
+    useLayoutEffect(()=>{if(s.sending)setOpenOnly(false)},[s.sending,s.history.length])
+    useEffect(()=>{if(!s.rows.length&&list.current)list.current.scrollTop=list.current.scrollHeight},[s.history.length,s.history.at(-1)?.text,s.rows.length])
     useEffect(()=>{
       const cancel=()=>room.stop()
       window.addEventListener('blur',cancel);return ()=>window.removeEventListener('blur',cancel)
     },[room])
-    const mic=(target,ref)=>button(s.recording?'停止语音':'语音输入',()=>{ref.current?.focus();room.dictate(target)},[icon(s.recording?'停止':'语音'),s.recording?'停止':'语音'],{disabled:locked,title:'录音交由 DSH 主机识别'})
-    const tool=name=>button(name,()=>room.patch({tool:name,marking:true}),icon(name),{'aria-pressed':s.marking&&s.tool===name,key:name,disabled:locked})
+    const mic=(target,ref)=>button(s.recording?'停止语音':'语音输入',()=>{ref.current?.focus();room.dictate(target)},[icon(s.recording?'停止':'语音'),t(s.recording?'停止':'语音')],{disabled:locked,title:t('录音交由 DSH 主机识别')})
+    const tool=name=>button(name,()=>room.patch({tool:name,marking:true}),icon(name),{'aria-pressed':s.marking&&s.tool===name,key:name,disabled:locked||s.view.comparison})
     const attached=s.rows.filter(r=>r.image).length
     const warning=sourceWarning(s)
     const oldCount=s.rows.filter(r=>historical(r,s.view)).length
@@ -1302,70 +1511,77 @@ function client(React,ctx,css,createRoom,region,splitReply,createViewer,captureR
     function metadata(r){
       if(r.loading)return null
       const choices=parentsFor(s.rows,r)
-      const pick=(label,key,options)=>h('select',{'aria-label':label,title:label,value:r[key],disabled:locked,onChange:e=>room.update(r.id,{[key]:e.target.value})},...options.map(x=>h('option',{key:x,value:x},x)))
+      const pick=(label,key,options)=>h('select',{'aria-label':t(label),title:t(label),value:r[key],disabled:locked,onChange:e=>room.update(r.id,{[key]:e.target.value})},...options.map(x=>h('option',{key:x,value:x},t(x))))
       return h('div',{className:'sv-meta'},
         pick('所在层级','layer',['手选层级','页面','弹窗','菜单','弹窗内菜单','子菜单','提示层']),
         pick('控件类型','control',['区域','按钮','链接','菜单项','输入框','图片','文字','图标','开关']),
-        h('input',{'aria-label':'控件名称',placeholder:'控件名（可选）',maxLength:80,value:r.name,disabled:locked,onChange:e=>room.update(r.id,{name:e.target.value})}),
-        (choices.length>0||!!r.parentId)&&h('select',{'aria-label':'父标注',value:r.parentId||'',disabled:locked,onChange:e=>room.update(r.id,{parentId:Number(e.target.value)||null})},
-          h('option',{value:''},'无父标注'),...s.rows.filter(p=>choices.includes(p)||p.id===r.parentId).map(p=>h('option',{key:p.id,value:p.id},`父框 ${no(s.rows.indexOf(p))} · ${p.name||p.layer}`))),
-        h('small',null,r.layer==='手选层级'?'未识别内部层级，请手选层级和控件类型。':rowPath(s.rows,r),r.pixels&&` · 原图 ${Math.round(r.pixels.x)}, ${Math.round(r.pixels.y)} · ${Math.round(r.pixels.w)}×${Math.round(r.pixels.h)} px`),
-        h('small',null,'父框须在同一画面先画好，并完整包含本条。'))
+        h('input',{'aria-label':t('控件名称'),placeholder:t('控件名（可选）'),maxLength:80,value:r.name,disabled:locked,onChange:e=>room.update(r.id,{name:e.target.value})}),
+        (choices.length>0||!!r.parentId)&&h('select',{'aria-label':t('父标注'),value:r.parentId||'',disabled:locked,onChange:e=>room.update(r.id,{parentId:Number(e.target.value)||null})},
+          h('option',{value:''},t('无父标注')),...s.rows.filter(p=>choices.includes(p)||p.id===r.parentId).map(p=>h('option',{key:p.id,value:p.id},t('父框 {0}',no(s.rows.indexOf(p))),' · ',p.name||t(p.layer)))),
+        h('small',null,r.layer==='手选层级'?t('未识别内部层级，请手选层级和控件类型。'):rowPath(s.rows,r),r.pixels&&` · ${t('原图')} ${Math.round(r.pixels.x)}, ${Math.round(r.pixels.y)} · ${Math.round(r.pixels.w)}×${Math.round(r.pixels.h)} px`),
+        h('small',null,t('父框须在同一画面先画好，并完整包含本条。')))
     }
     function thread(batch){
+      if(openOnly&&batch.rows.length&&!batch.rows.some(r=>r.stage!=='已完成'))return null
       const {replies,other}=replyParts(batch,splitReply)
       const answer=(txt,i)=>h('p',{key:i},h('b',null,'Eva · '),txt)
-      return h('div',{key:batch.id,className:'sv-thread'},h('small',null,`第 ${batch.batch} 批`,batch.reference&&` · 追问第 ${batch.reference.batch} 批【${batch.reference.number}】`),
-        ...batch.rows.map((r,i)=>h('div',{key:i},
-          h('div',{className:'sv-line'},h('em',null,no(i)),h('b',{className:'sv-fill'},r.path),
-            button(`追问第 ${batch.batch} 批第 ${no(i)} 条`,()=>{room.patch({reference:{batch:batch.batch,number:no(i),path:r.path}});follow.current?.focus()},'追问',{disabled:!!(hold||s.busy||s.rows.length)})),
-          h('small',null,r.historical&&'历史位置 · ',r.label,' · ',r.note||'查看位置'),...replies[i].map(answer))),
-        batch.question&&h('p',null,batch.question),...other.map(answer),!batch.done&&h('small',null,s.uncertain?' 待核实':' 等待侧边回复…'))
+      return h('div',{key:batch.id,className:'sv-thread'},h('small',null,t('第 {0} 批',batch.batch),batch.reference&&t(' · 追问第 {0} 批【{1}】',batch.reference.batch,batch.reference.number)),
+        ...batch.rows.map((r,i)=>openOnly&&r.stage==='已完成'?null:h('div',{key:i},
+          h('div',{className:'sv-line'},h('em',null,no(i)),h('b',{className:'sv-fill'},r.side&&`${r.side} · `,r.path),
+            button(t('追问第 {0} 批第 {1} 条',batch.batch,no(i)),()=>{setOpenOnly(false);room.patch({reference:{batch:batch.batch,number:no(i),path:r.path}});follow.current?.focus()},t('追问'),{disabled:!!(hold||s.busy||s.rows.length)})),
+          h('small',null,r.historical&&t('历史位置 · '),r.label,' · ',r.note||t('查看位置')),...replies[i].map(answer),
+          h('label',{className:'sv-assess'},t('人工验收'),h('select',{'aria-label':`${t('人工验收')} ${batch.batch} · ${no(i)}`,'data-done':r.stage==='已完成',value:r.stage,onChange:e=>room.assess(batch.id,i,e.target.value)},...room.stages.map(stage=>h('option',{key:stage,value:stage},t(stage))))))),
+        batch.question&&h('p',null,batch.question),...other.map(answer),!batch.done&&h('small',null,t(s.uncertain?' 待核实':' 等待侧边回复…')))
     }
-    return h('section',{className:'sv-room','data-sv-ui':'',ref:root,tabIndex:0,'aria-label':t('title'),onKeyDown:e=>panelShortcut(e,room,tab.visible),
+    return h('section',{className:'sv-room','data-sv-ui':'',ref:root,tabIndex:0,'aria-label':loc('title'),onKeyDown:e=>panelShortcut(e,room,tab.visible),
       onPointerDownCapture:e=>{
         if(e.button!==0||!tab.visible||e.target.closest('button,a,input,textarea,select,iframe,label,dialog,[contenteditable],[role="textbox"]'))return
         const surface=e.target.closest('[data-sv-stage]')||root.current
         surface?.focus({preventScroll:true})
       }},
-      h('div',{className:'sv-line sv-head'},h(Eye,{}),h('strong',{className:'sv-heading'},t('title')),h('small',{className:'sv-mode'},s.paused?'已接管':'共享中'),h('span',{className:'sv-fill'}),
-        button('点这里后按 Ctrl+V 或 ⌘V 粘贴图片',()=>{root.current.focus({preventScroll:true});setPasteHint(true)},[icon('粘贴'),'粘贴图'],{className:'sv-paste'}),
-        button('调整画面高度 · '+['标准','放大','紧凑'][height],()=>setHeight((height+1)%3),icon('高度')),
-        button(s.paused?'恢复共享':'暂停并接管',()=>s.paused?room.resume():room.takeover(),[icon(s.paused?'恢复':'接管'),s.paused?(s.waiting?`恢复 (${s.waiting})`:'恢复'):'接管'])),
+      h('div',{className:'sv-line sv-head'},h(Eye,{}),h('strong',{className:'sv-heading'},loc('title')),h('small',{className:'sv-mode'},t(s.paused?'已接管':'共享中')),h('span',{className:'sv-fill'}),
+        button('点这里后按 Ctrl+V 或 ⌘V 粘贴图片',()=>{root.current.focus({preventScroll:true});setPasteHint(true)},[icon('粘贴'),t('粘贴图')],{className:'sv-paste'}),
+        button(t('调整画面高度 · ')+t(['标准','放大','紧凑'][height]),()=>setHeight((height+1)%3),icon('高度')),
+        button(s.paused?'恢复共享':'暂停并接管',()=>s.paused?room.resume():room.takeover(),[icon(s.paused?'恢复':'接管'),s.paused?(s.waiting?t('恢复 ({0})',s.waiting):t('恢复')):t('接管')],{disabled:s.view.comparison})),
       h('div',{className:'sv-stage',style:{height:['42%','60%','29%'][height]}},h(Viewer,{initialSourceId:(s.view.sourceId??-1)+1,marking:s.marking,onExitMarking:()=>room.patch({marking:false}),paused:s.paused,command:s.command,onTakeover:room.takeover,onChange:room.setView,panelRef:root,visible:tab.visible})),
-      h('div',{className:'sv-line sv-tools'},h('b',null,s.marking?s.tool:'草稿'),h('em',null,s.rows.length),h('span',{className:'sv-fill'}),
+      h('div',{className:'sv-line sv-tools'},h('b',null,t(s.marking?s.tool:'草稿')),h('em',null,s.rows.length),h('span',{className:'sv-fill'}),
         button('操作画面',()=>room.patch({marking:false}),icon('操作画面'),{'aria-pressed':!s.marking}),tool('框选'),tool('箭头'),tool('画笔'),
-        button('撤销最后一条',()=>room.undo(),icon('撤销'),{disabled:hold||!s.rows.length||s.rows.at(-1).loading,title:'撤销标注 · Ctrl/⌘ Z'}),
-        button('重做标注',()=>room.redo(),icon('重做'),{disabled:hold||!s.redo.length,title:'重做标注 · Ctrl/⌘ Shift Z'})),
+        button('撤销最后一条',()=>room.undo(),icon('撤销'),{disabled:hold||!s.rows.length||s.rows.at(-1).loading,title:t('撤销标注 · Ctrl/⌘ Z')}),
+        button('重做标注',()=>room.redo(),icon('重做'),{disabled:hold||!s.redo.length,title:t('重做标注 · Ctrl/⌘ Shift Z')})),
+      all.length>0&&h('div',{className:'sv-progress'},h('b',null,t('已完成 {0}/{1}',done,all.length)),
+        h('label',null,h('input',{type:'checkbox',checked:openOnly,onChange:e=>setOpenOnly(e.target.checked)}),t('只看未完成')),
+        h('small',null,t('仅本页内存，刷新清空。'))),
       h('div',{className:'sv-list',ref:list},
         ...s.history.map(thread),
-        !s.rows.length&&!s.history.length&&h('div',{className:'sv-help'},s.marking?'单击定位或拖动标注。按 Esc 退出，草稿保留。':'拖入图片或点画面后按 Ctrl/⌘ V。选框、箭头或画笔开始标注。',
-          h('div',null,'系统窗口或原生弹窗无法框选？请截图打码后粘贴，再指定层级。'),
-          ctx.sidebarRightTabs.guide().some(entry=>entry.providerId?.startsWith('dsh-better-sidebar:'))&&h('div',{className:'sv-guide-tip'},'入口在「更多」里？在开始页打开「更多 → 调整顺序」，将最大行数调至 7。')),
+        s.view.comparison&&h('div',{className:'sv-help'},h('b',null,t('A/B · 联动缩放')),h('div',null,t('拖动白色手柄或下方滑条对比，方向键微调。拖动画面或用加减按钮联动缩放。'))),
+        !s.view.comparison&&!s.rows.length&&!s.history.length&&h('div',{className:'sv-help'},t(s.marking?'单击定位或拖动标注。按 Esc 退出，草稿保留。':'拖入图片或点画面后按 Ctrl/⌘ V。选框、箭头或画笔开始标注。'),
+          h('div',null,'A/B · ',t('请先打开本机图片 A，再选择同尺寸 B。')),
+          h('div',null,t('系统窗口或原生弹窗无法框选？请截图打码后粘贴，再指定层级。')),
+          ctx.sidebarRightTabs.guide().some(entry=>entry.providerId?.startsWith('dsh-better-sidebar:'))&&h('div',{className:'sv-guide-tip'},t('入口在「更多」里？在开始页打开「更多 → 调整顺序」，将最大行数调至 7。'))),
         ...s.rows.map((r,i)=>h('article',{key:r.id,'data-active':s.selected===r.id},
-          h('div',{className:'sv-line'},h('em',null,no(i)),historical(r,s.view)&&h('strong',null,'历史位置'),h('b',{className:'sv-label'},r.label),
+          h('div',{className:'sv-line'},h('em',null,no(i)),r.side&&h('b',{className:'sv-side-tag'},r.side),historical(r,s.view)&&h('strong',null,t('历史位置')),h('b',{className:'sv-label'},r.label),
             s.selected!==r.id&&h('span',{className:'sv-fill sv-clip',title:rowPath(s.rows,r)},rowPath(s.rows,r),r.note&&` · ${r.note}`),
-            s.selected===r.id?h('small',{className:'sv-fill'},'编辑中'):button('编辑 '+no(i),()=>room.select(r.id),icon('画笔'),{disabled:hold}),
-            button('删除 '+no(i),()=>room.remove(r.id),icon('删除'),{disabled:hold})),
+            s.selected===r.id?h('small',{className:'sv-fill'},t('编辑中')):button(t('编辑 {0}',no(i)),()=>room.select(r.id),icon('画笔'),{disabled:hold}),
+            button(t('删除 {0}',no(i)),()=>room.remove(r.id),icon('删除'),{disabled:hold})),
           s.selected===r.id&&h(React.Fragment,null,
             metadata(r),
-            h('textarea',{ref:editor,'data-sv-message':'',value:r.note,rows:2,placeholder:'说说这里想怎么改…',disabled:locked,'aria-label':'标注说明',onChange:e=>room.update(r.id,{note:e.target.value})}),
-            h('div',{className:'sv-line'},r.image&&tab.visible&&attachmentPreview(h,preview,r.image),
-              h('small',{className:'sv-fill'},r.loading?'正在准备画面…':r.context),r.image&&button('移除附图',()=>room.update(r.id,{image:null,context:'已移除附图，仍发送位置、说明和来源标签'}),'移除图',{disabled:locked,title:'只移除图片，来源标签可能含域名和端口'})),
-            h('div',{className:'sv-line'},mic(r.id,editor),h('span',{className:'sv-fill'}),button('保存并继续标注',()=>{room.select(null);room.patch({marking:true})},undefined,{className:'sv-save',disabled:hold}))))),
-        (!selection||!!s.question)&&h('div',{className:'sv-line'},selection&&h('small',null,'随附追问'),h('textarea',{ref:follow,'data-sv-message':'',rows:2,placeholder:'在共享视窗追问…',value:s.question,'aria-label':'侧边追问',disabled:locked,onChange:e=>room.patch({question:e.target.value,review:s.review&&!!e.target.value})}),!selection&&mic(null,follow))),
-      s.reference&&h('div',{className:'sv-line'},h('small',{className:'sv-fill'},`追问第 ${s.reference.batch} 批【${s.reference.number}】${s.reference.path} · 不附当前视图`),button('取消关联',()=>room.patch({reference:null}),undefined,{disabled:locked})),
-      h('details',{className:'sv-local'},h('summary',null,'本机草稿与快捷键'),
-        h('small',null,'手动保存仅将本会话说明和追问明文存到本机，覆盖旧副本。图片、位置不保存。发送后副本仍在，请及时清除。恢复到空白追问后请核对。'),
+            h('textarea',{ref:editor,'data-sv-message':'',value:r.note,rows:2,placeholder:t('说说这里想怎么改…'),disabled:locked,'aria-label':t('标注说明'),onChange:e=>room.update(r.id,{note:e.target.value})}),
+            h('div',{className:'sv-line'},r.image&&tab.visible&&attachmentPreview(h,preview,r.image,t),
+              h('small',{className:'sv-fill'},r.loading?t('正在准备画面…'):r.context),r.image&&button('移除附图',()=>room.update(r.id,{image:null,context:'已移除附图，仍发送位置、说明和来源标签'}),t('移除图'),{disabled:locked,title:t('只移除图片，来源标签可能含域名和端口')})),
+            h('div',{className:'sv-line'},mic(r.id,editor),h('span',{className:'sv-fill'}),button('保存并继续标注',()=>{room.select(null);room.patch({marking:true})},undefined,{className:'sv-save',disabled:hold||s.view.comparison}))))),
+        (!selection||!!s.question)&&h('div',{className:'sv-line'},selection&&h('small',null,t('随附追问')),h('textarea',{ref:follow,'data-sv-message':'',rows:2,placeholder:t('在共享视窗追问…'),value:s.question,'aria-label':t('侧边追问'),disabled:locked,onChange:e=>room.patch({question:e.target.value,review:s.review&&!!e.target.value})}),!selection&&mic(null,follow))),
+      s.reference&&h('div',{className:'sv-line'},h('small',{className:'sv-fill'},t('追问第 {0} 批【{1}】',s.reference.batch,s.reference.number),s.reference.path,t(' · 不附当前视图')),button('取消关联',()=>room.patch({reference:null}),undefined,{disabled:locked})),
+      h('details',{className:'sv-local'},h('summary',null,t('本机草稿与快捷键')),
+        h('small',null,t('手动保存仅将本会话说明和追问明文存到本机，覆盖旧副本。图片、位置不保存。发送后副本仍在，请及时清除。恢复到空白追问后请核对。')),
         h('div',{className:'sv-line'},button('保存文字',()=>room.localDraft('save'),undefined,{disabled:hold}),button('恢复文字',()=>{room.localDraft('restore');follow.current?.focus()},undefined,{disabled:hold}),button('清除副本',()=>room.localDraft('clear'),undefined,{disabled:hold})),
-        h('small',null,'标注模式下聚焦面板，Ctrl/⌘ Z 撤销，配合 Shift 重做。说明或追问框按 Ctrl/⌘ Enter 发送。接管只暂停 AI 展示。')),
-      s.review&&h('label',{className:'sv-review'},h('input',{type:'checkbox',checked:s.review==='checked',onChange:e=>room.patch({review:e.target.checked?'checked':true}),disabled:locked}),'我已核对恢复的文字，允许发送'),
-      pasteHint&&h('small',{role:'status'},'按 Ctrl+V 或 ⌘V 粘贴图片'),
+        h('small',null,t('标注模式下聚焦面板，Ctrl/⌘ Z 撤销，配合 Shift 重做。说明或追问框按 Ctrl/⌘ Enter 发送。接管只暂停 AI 展示。'))),
+      s.review&&h('label',{className:'sv-review'},h('input',{type:'checkbox',checked:s.review==='checked',onChange:e=>room.patch({review:e.target.checked?'checked':true}),disabled:locked}),t('我已核对恢复的文字，允许发送')),
+      pasteHint&&h('small',{role:'status'},t('按 Ctrl+V 或 ⌘V 粘贴图片')),
       s.status&&h('small',{role:'status',className:'sv-status'},s.status),
-      h('div',{className:'sv-line sv-foot'},h('small',{className:'sv-fill'},'侧聊继承主会话上下文',attached>0&&h('strong',null,` · 附图 ${attached} 张，原图文字未打码`),missing>0&&` · ${missing} 条无图`,!!s.rows.length&&!!s.question&&' · 含追问',
-        oldCount>0&&h('strong',null,` · ${oldCount} 条历史位置，按原画面发送`),warning&&h('strong',null,warning)),
-        button('统一发送',()=>room.send(),[icon('发送'),s.sending?'提交中…':s.busy?'等待回执…':s.rows.length?`统一发送 (${s.rows.length})`:'发送追问'],
-          {className:'sv-send',title:'发送到侧聊 · Ctrl/⌘ Enter',disabled:!!(locked||s.review===true||s.busy||s.recording||s.rows.some(r=>r.loading)||(!s.rows.length&&!s.question.trim()))})))
+      h('div',{className:'sv-line sv-foot'},h('small',{className:'sv-fill'},t('侧聊继承主会话上下文'),attached>0&&h('strong',null,t(' · 附图 {0} 张，原图文字未打码',attached)),missing>0&&t(' · {0} 条无图',missing),!!s.rows.length&&!!s.question&&t(' · 含追问'),
+        oldCount>0&&h('strong',null,t(' · {0} 条历史位置，按原画面发送',oldCount)),warning&&h('strong',null,t(warning))),
+        button('统一发送',()=>{setOpenOnly(false);room.send()},[icon('发送'),s.sending?t('提交中…'):s.busy?t('等待回执…'):s.rows.length?t('统一发送 ({0})',s.rows.length):t('发送追问')],
+          {className:'sv-send',title:t('发送到侧聊 · Ctrl/⌘ Enter'),disabled:!!(locked||s.view.comparison||s.review===true||s.busy||s.recording||s.rows.some(r=>r.loading)||(!s.rows.length&&!s.question.trim()))})))
   }
   function Overlay(){
     const sid=useSyncExternalStore(fn=>side.mounted.subscribe(fn),()=>side.mounted.getSnapshot())
@@ -1381,7 +1597,7 @@ function client(React,ctx,css,createRoom,region,splitReply,createViewer,captureR
       window.addEventListener('resize',stale);window.addEventListener('scroll',stale,true)
       return ()=>{window.removeEventListener('resize',stale);window.removeEventListener('scroll',stale,true);stale();room.stop();room.patch({marking:false})}
     },[room])
-    const drawing=s.marking&&s.visible&&!s.sending&&!s.uncertain
+    const drawing=s.marking&&s.visible&&!s.view.comparison&&!s.sending&&!s.uncertain
     const watchPage=s.visible&&s.rows.some(r=>r.anchor&&!r.stale)
     useLayoutEffect(()=>{
       if(!watchPage)return
@@ -1439,10 +1655,14 @@ function client(React,ctx,css,createRoom,region,splitReply,createViewer,captureR
       room.add(rect,{width:innerWidth,height:innerHeight},inside?'共享视窗':'DSH 页面',s.tool!=='框选'&&rect.w?ps:undefined,loc?.ratio,loc?.pixels)
     }
     const hole=r=>r?`M${r.left} ${r.top}h${r.width}v${r.height}h${-r.width}Z`:''
+    const placed=[]
+    const projectedRows=s.rows.map(row=>projectRow(row,areas.plane,s.view.sourceId))
+    const regions=projectedRows.filter(Boolean).map(row=>row.rect)
     const shape=({rect:r,tool,points,ratio},i)=>{
       const x=r.x,y=r.y
-      const badge=badgePosition(r,ratio?areas.stage:{left:0,top:0,right:innerWidth,bottom:innerHeight})
+      const badge=badgePosition(r,ratio?areas.stage:{left:0,top:0,right:innerWidth,bottom:innerHeight},placed,regions)
       if(!badge)return null
+      placed.push(badge)
       return h('g',{key:i,style:{pointerEvents:'none'}},points?h('polyline',{points:points.map(p=>`${p.x},${p.y}`).join(' '),fill:'none',stroke:'currentColor',strokeWidth:2.5,markerEnd:tool==='箭头'?'url(#sv-arr)':undefined}):
         r.w?h('rect',{x,y,width:r.w,height:r.h,rx:8,stroke:'currentColor',strokeWidth:2,fill:'currentColor',fillOpacity:.06}):h('circle',{cx:x,cy:y,r:6,fill:'currentColor'}),
         h('circle',{cx:badge.x,cy:badge.y,r:12,fill:'currentColor'}),h('text',{x:badge.x,y:badge.y+4,textAnchor:'middle',fill:'#161616',fontSize:11,fontWeight:700},no(i)))
@@ -1451,12 +1671,11 @@ function client(React,ctx,css,createRoom,region,splitReply,createViewer,captureR
       h('defs',null,h('marker',{id:'sv-arr',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:6,markerHeight:6,orient:'auto'},h('path',{d:'M0 0L10 5L0 10Z',fill:'currentColor'}))),
       h('path',{d:`M0 0H${innerWidth}V${innerHeight}H0Z${hole(areas.panel)}${hole(areas.stage)}${hole(areas.controls)}${hole(areas.trigger)}`,fillRule:'evenodd',fill:'transparent',style:{pointerEvents:'fill',cursor:'crosshair',touchAction:'none'},onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:()=>{path.current=null;setDrag(null)}}),
       areas.stage&&h('clipPath',{id:'sv-clip-stage'},h('rect',{x:areas.stage.x,y:areas.stage.y,width:areas.stage.width,height:areas.stage.height})),
-      ...s.rows.map((row,i)=>{
-        const projected=projectRow(row,areas.plane,s.view.sourceId)
-        return projected&&(row.ratio?h('g',{key:i,clipPath:'url(#sv-clip-stage)'},shape(projected,i)):shape(projected,i))
+      ...projectedRows.map((projected,i)=>{
+        return projected&&(projected.ratio?h('g',{key:i,clipPath:'url(#sv-clip-stage)'},shape(projected,i)):shape(projected,i))
       }),drag&&shape({rect:box(drag),points:s.tool==='框选'?null:drag,tool:s.tool,ratio:areas.stage&&drag[0].x>=areas.stage.left&&drag[0].x<=areas.stage.right&&drag[0].y>=areas.stage.top&&drag[0].y<=areas.stage.bottom},s.rows.length))
   }
-  ctx.effect(()=>ctx.sidebarRightTabs.register({id,kind,title:()=>t('title'),keepMounted:true,guide:[{id:'shared',order:19,title:()=>t('title'),description:()=>t('description'),icon:Eye}]}))
+  ctx.effect(()=>ctx.sidebarRightTabs.register({id,kind,title:()=>loc('title'),keepMounted:true,guide:[{id:'shared',order:19,title:()=>loc('title'),description:()=>loc('description'),icon:Eye}]}))
   const register=(name,component,extra)=>slots.inject(name,()=>slots.register({name,...extra},component))
   register('sidebar.right.pane.tab',Panel,{key:id})
   register('sidebar.right.tab.guide.entry',Guide,{key:id})
@@ -1468,5 +1687,5 @@ function client(React,ctx,css,createRoom,region,splitReply,createViewer,captureR
 return {client}})();
 
 return {inject:['slots','sidebarRight','sidebarRightTabs','locale','sessions','remote'],apply(ctx){
-client(React,ctx,".sv-room,.sv-trigger,.sv-card,.sv-cover{--sv-gold:#ffce41;--sv-edge:var(--dsw-alias-border-l2,#474747);--sv-sub:var(--dsw-alias-label-secondary,#a8aaab);--sv-fg:var(--dsw-alias-label-primary,#ededed);--sv-warm:color-mix(in srgb,var(--sv-gold) 70%,var(--sv-fg));--sv-tint:color-mix(in srgb,var(--sv-gold) 11%,transparent);color:var(--sv-fg);box-sizing:border-box}\n.sv-cover{position:fixed;inset:0;z-index:2147480000;width:100vw;height:100vh;pointer-events:none;color:var(--sv-gold);user-select:none;overflow:hidden}\n.sv-card,.sv-room button,.sv-trigger{font:inherit;cursor:pointer;border:1px solid transparent;background:transparent;color:inherit;border-radius:8px;padding:6px 8px;white-space:nowrap;flex:none;line-height:1.35;-webkit-app-region:no-drag}\n.sv-trigger,.sv-room button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:28px;min-width:28px}\n.sv-trigger{font-size:13px;margin-inline:3px}\n.sv-card{display:flex;align-items:center;gap:16px;padding:14px 18px;text-align:left;border-radius:12px;border-color:#9eb23b9c;background:#a4bc3912;width:100%;min-width:0}\n.sv-card small{display:block;color:var(--sv-sub);margin-top:5px;overflow:hidden;text-overflow:ellipsis}\n.sv-room button:enabled:hover,.sv-card:hover,.sv-trigger:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff1c)}\n.sv-room button:disabled{opacity:.46;cursor:default}\n.sv-room button:focus-visible,.sv-trigger:focus-visible,.sv-card:focus-visible{outline:2px solid var(--sv-gold);outline-offset:-2px}\n.sv-trigger[aria-pressed=true],.sv-room button[aria-pressed=true]{background:var(--sv-tint);border-color:color-mix(in srgb,var(--sv-gold) 40%,transparent);color:var(--sv-warm)}\n.sv-room{background:Canvas;background:rgb(from var(--sv-fg) clamp(17,calc((128 - g) * 255),250) clamp(18,calc((128 - g) * 255),250) clamp(21,calc((128 - g) * 255),252));display:flex;flex-direction:column;gap:7px;width:100%;height:100%;padding:9px 10px 10px;min-width:0;overflow:auto;font:14px/1.45 system-ui,sans-serif;container-type:inline-size;scrollbar-width:thin}\n.sv-room[data-sv-drop] [data-sv-stage]{outline:2px dashed var(--sv-gold);outline-offset:-4px}\n.sv-room[data-sv-drop] [data-sv-stage]::after{content:'松开打开图片';position:absolute;inset:0;display:grid;place-items:center;background:#101514cc;color:white;pointer-events:none}\n.sv-head,.sv-tools,.sv-local .sv-line{flex-wrap:wrap}\n.sv-head button,.sv-local button{font-size:13px;padding:4px 6px}\n.sv-mode{display:inline-flex;align-items:center;gap:5px}\n.sv-mode:before{content:'';width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-accent-primary,#bddb39)}\n.sv-local{flex:none;font-size:12px;color:var(--sv-sub);border-top:1px solid var(--sv-edge)}\n.sv-local summary{cursor:pointer;line-height:26px}\n.sv-local button{margin-block:4px;background:var(--dsw-alias-interactive-bg-hover,#8882);color:var(--sv-fg)}\n.sv-review{display:flex;min-height:28px;align-items:center;gap:6px;font-size:13px;cursor:pointer}\n.sv-foot strong{color:var(--sv-fg)}\n.sv-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:5px}\n.sv-meta :is(input,select){font:13px system-ui;width:100%;min-width:0;min-height:30px;padding:4px;border:1px solid var(--sv-edge);border-radius:7px;background:var(--dsw-alias-bg-layer-1,#141515);color:var(--sv-fg)}\n.sv-meta small,.sv-meta input:last-of-type:nth-last-child(2){grid-column:1/-1}\n.sv-room:has([data-sv-demo]) .sv-stage{min-height:242px}\n[data-sv-demo]{position:absolute;left:4%;right:4%;top:5%;font-size:13px;cursor:default;color:#ecf7f6}\n[data-sv-demo] div{display:flex;align-items:center;gap:5px}\n[data-sv-demo] b{flex:1;white-space:nowrap}\n[data-sv-demo] :is(.sv-demo-page,[role]){padding:6px 9px;border:1px solid #86b8ae88;background:#183832;border-radius:10px;box-shadow:0 4px 14px #0004}\n[data-sv-demo] [role=dialog]{display:block;margin:5px 0 0 6%;background:#24374f;border-color:#92c0fa99}\n[data-sv-demo] [role=menu]{margin:5px 0 0 12%;background:#433526;border-color:#ffc85999}\n[data-sv-demo] button{background:#ffffff16;color:#f2f8fc;padding:4px 7px;font-size:12px}\n[data-sv-demo] button[aria-label='确认']{color:#19222b;background:#ffda73}\n[data-sv-demo] button[aria-label='确认']:enabled:hover{background:#ffecb2}\n.sv-room *{box-sizing:border-box}\n.sv-room small,.sv-help{font-size:12px;color:var(--sv-sub);overflow-wrap:anywhere}\n.sv-fill{flex:1;min-width:0}\n.sv-line{display:flex;align-items:center;gap:7px;min-width:0;flex:none}\n.sv-stage{min-height:150px;flex-shrink:1}\n.sv-tools{border-bottom:1px solid var(--sv-edge);padding-block:3px 8px}\n.sv-tools button{font-size:18px;padding:2px 7px;min-width:30px}\n.sv-list{overflow:auto;flex:1;min-height:138px;overscroll-behavior:contain;scrollbar-width:thin}\n.sv-room article,.sv-thread{padding:9px 8px;border-bottom:1px solid var(--sv-edge)}\n.sv-room article[data-active=true]{padding:10px;border-radius:13px;border:1px solid color-mix(in srgb,var(--sv-gold) 62%,transparent);background:color-mix(in srgb,var(--sv-gold) 6%,var(--dsw-alias-bg-layer-1,#141515))}\n.sv-room em{display:inline-grid;place-items:center;flex:none;min-width:24px;height:24px;font:600 12px system-ui;color:var(--sv-warm);background:var(--sv-tint);border-radius:7px}\n.sv-room article[data-active=true] em{border-radius:50%;color:#1f1b0b;background:var(--sv-gold)}\n.sv-room textarea{display:block;border:0;outline:none;width:100%;min-width:0;margin:6px 0;resize:vertical;color:inherit;background:transparent;font:inherit;padding:8px 4px;border-bottom:1px solid var(--sv-edge)}\n.sv-room textarea:focus{border-bottom-color:var(--sv-warm)}\n.sv-room .sv-save{font-size:13px;background:var(--dsw-alias-interactive-bg-hover,#8882);border-color:var(--sv-edge)}\n.sv-label,.sv-clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.sv-label{max-width:34%;color:var(--sv-sub);font-size:13px}\n.sv-preview{width:28%;flex:none}\n.sv-room .sv-shot{width:100%;height:64px;border:1px solid var(--sv-edge);border-radius:6px;padding:2px;cursor:zoom-in}\n.sv-shot img{width:100%;height:100%;object-fit:contain}\n.sv-lightbox{margin:auto;position:fixed;inset:0;max-width:94vw;max-height:92vh;min-width:min(260px,94vw);padding:12px;border-radius:14px;border:1px solid var(--sv-edge);background:var(--dsw-alias-bg-layer-1,#141515);color:var(--sv-fg);box-shadow:0 12px 60px #0005}\n.sv-lightbox::backdrop{background:#0009}\n.sv-original{overflow:auto;max-height:calc(92vh - 76px);margin-top:8px;overscroll-behavior:contain}\n.sv-original img{display:block;width:auto;max-width:none;height:auto;margin:auto}\n.sv-thread{white-space:pre-wrap;overflow-wrap:anywhere}\n.sv-thread p{margin:5px 0 10px}\n.sv-help{padding:16px 4px}\n.sv-guide-tip{display:none}\n@container (max-width:491px){.sv-guide-tip{display:block;margin-top:6px}}\n.sv-status{max-height:65px;overflow:auto}\n.sv-room .sv-send,.sv-room .sv-send:enabled:hover{padding:11px 16px;border-radius:12px;background:var(--sv-gold);color:#191705;font-weight:700;font-size:15px}\n.sv-room .sv-send:enabled:hover{filter:brightness(1.07)}\n@container (max-width:380px){.sv-tools,.sv-line{gap:3px}.sv-tools button{padding:3px;min-width:27px}.sv-room article{padding:6px}.sv-room .sv-send{font-size:13px;padding:10px}.sv-room article .sv-line:last-child{flex-wrap:wrap}.sv-label{max-width:29%}.sv-heading{display:none}.sv-head button{padding:4px}}\n@container (max-width:275px){.sv-head>svg,.sv-tools>b{display:none}.sv-foot{flex-wrap:wrap}.sv-foot small{min-width:92px}.sv-tools button{min-width:25px;padding:2px}.sv-head button{font-size:12px}.sv-room .sv-send{padding:8px}}\n",createRoom,region,splitReply,createViewer,captureRegion,createDialog,createVoice)
+client(React,ctx,".sv-room,.sv-trigger,.sv-card,.sv-cover{--sv-gold:#ffce41;--sv-edge:var(--dsw-alias-border-l2,#474747);--sv-sub:var(--dsw-alias-label-secondary,#a8aaab);--sv-fg:var(--dsw-alias-label-primary,#ededed);--sv-warm:color-mix(in srgb,var(--sv-gold) 70%,var(--sv-fg));--sv-tint:color-mix(in srgb,var(--sv-gold) 11%,transparent);color:var(--sv-fg);box-sizing:border-box}\n.sv-cover{position:fixed;inset:0;z-index:2147480000;width:100vw;height:100vh;pointer-events:none;color:var(--sv-gold);user-select:none;overflow:hidden}\n.sv-card,.sv-room button,.sv-trigger{font:inherit;cursor:pointer;border:1px solid transparent;background:transparent;color:inherit;border-radius:8px;padding:6px 8px;white-space:nowrap;flex:none;line-height:1.35;-webkit-app-region:no-drag}\n.sv-trigger,.sv-room button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:28px;min-width:28px}\n.sv-trigger{font-size:13px;margin-inline:3px}\n.sv-card{display:flex;align-items:center;gap:16px;padding:14px 18px;text-align:left;border-radius:12px;border-color:#9eb23b9c;background:#a4bc3912;width:100%;min-width:0}\n.sv-card small{display:block;color:var(--sv-sub);margin-top:5px;overflow:hidden;text-overflow:ellipsis}\n.sv-room button:enabled:hover,.sv-card:hover,.sv-trigger:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff1c)}\n.sv-room button:disabled{opacity:.46;cursor:default}\n.sv-room button:focus-visible,.sv-trigger:focus-visible,.sv-card:focus-visible{outline:2px solid var(--sv-gold);outline-offset:-2px}\n.sv-trigger[aria-pressed=true],.sv-room button[aria-pressed=true]{background:var(--sv-tint);border-color:color-mix(in srgb,var(--sv-gold) 40%,transparent);color:var(--sv-warm)}\n.sv-room{background:Canvas;background:rgb(from var(--sv-fg) clamp(17,calc((128 - g) * 255),250) clamp(18,calc((128 - g) * 255),250) clamp(21,calc((128 - g) * 255),252));display:flex;flex-direction:column;gap:7px;width:100%;height:100%;padding:9px 10px 10px;min-width:0;overflow:auto;font:14px/1.45 system-ui,sans-serif;container-type:inline-size;scrollbar-width:thin}\n.sv-room[data-sv-drop] [data-sv-stage]{outline:2px dashed var(--sv-gold);outline-offset:-4px}\n.sv-room[data-sv-drop] [data-sv-stage]::after{content:'松开打开图片';position:absolute;inset:0;display:grid;place-items:center;background:#101514cc;color:white;pointer-events:none}\n.sv-head,.sv-tools,.sv-local .sv-line{flex-wrap:wrap}\n.sv-head button,.sv-local button{font-size:13px;padding:4px 6px}\n.sv-mode{display:inline-flex;align-items:center;gap:5px}\n.sv-mode:before{content:'';width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-accent-primary,#bddb39)}\n.sv-local{flex:none;font-size:12px;color:var(--sv-sub);border-top:1px solid var(--sv-edge)}\n.sv-local summary{cursor:pointer;line-height:26px}\n.sv-local button{margin-block:4px;background:var(--dsw-alias-interactive-bg-hover,#8882);color:var(--sv-fg)}\n.sv-review{display:flex;min-height:28px;align-items:center;gap:6px;font-size:13px;cursor:pointer}\n.sv-foot strong{color:var(--sv-fg)}\n.sv-room:has([data-sv-comparison]) .sv-stage{min-height:272px}\n.sv-side-b,.sv-twin,.sv-split,.sv-ab{position:absolute;inset:0;pointer-events:none}\n.sv-side-b{background:#182021}\n.sv-twin{transform-origin:0 0}\n.sv-twin>:is(img,svg){display:block;object-fit:contain;width:100%;height:100%}\n.sv-split{right:auto;width:32px;cursor:ew-resize;touch-action:none;pointer-events:auto;transform:translateX(-50%)}\n.sv-split::before{content:'';position:absolute;inset:0 15px;background:white;box-shadow:0 0 6px #0008}\n.sv-split::after{content:'‹ ›';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;width:28px;height:28px;color:#142129;background:white;font-weight:700;box-shadow:0 2px 10px #0005}\n.sv-ab,.sv-compare-actions,.sv-slider,.sv-progress,.sv-assess{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;min-width:0;font-size:12px}\n.sv-ab{inset:7px 7px auto}\n.sv-ab b,.sv-side-tag{color:#fff;background:#142129de;padding:3px 7px;border-radius:6px;font-size:12px}\n.sv-ab b:last-child{background:#e4bc52;color:#241d0c}\n.sv-compare-actions button{background:var(--sv-tint);border:1px solid var(--sv-edge)}\n.sv-room .sv-slider input[type=range]{flex:1;min-width:0;padding:0;accent-color:var(--sv-gold);height:25px;cursor:ew-resize}\n.sv-progress{flex:none;padding:3px 0}\n.sv-progress label{display:flex;align-items:center;gap:3px;min-height:24px}\n.sv-progress input{accent-color:var(--sv-gold)}\n.sv-assess select{font:inherit;color:var(--sv-fg);background:var(--dsw-alias-bg-layer-1,#141515);border:1px solid var(--sv-edge);border-radius:7px;min-height:28px;max-width:100%;padding:3px 5px}\n.sv-assess select[data-done=true]{border-color:var(--dsw-alias-accent-primary,#bddb39)}\n.sv-room .sv-line>strong{overflow-wrap:anywhere}\n.sv-room textarea{scroll-margin-block:8px}\n@container (max-width:340px){[data-sv-viewer] form{flex-wrap:wrap}[data-sv-viewer] form label{order:1;flex-basis:100%}.sv-room .sv-stage{min-height:205px}.sv-room:has([data-sv-demo]) .sv-stage{min-height:285px}.sv-foot{flex-wrap:wrap}.sv-foot small{min-width:103px}.sv-room .sv-send{max-width:100%;white-space:normal}.sv-room article .sv-line{flex-wrap:wrap}.sv-room .sv-meta select{font-size:12px}}\n.sv-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:5px}\n.sv-meta :is(input,select){font:13px system-ui;width:100%;min-width:0;min-height:30px;padding:4px;border:1px solid var(--sv-edge);border-radius:7px;background:var(--dsw-alias-bg-layer-1,#141515);color:var(--sv-fg)}\n.sv-meta small,.sv-meta input:last-of-type:nth-last-child(2){grid-column:1/-1}\n.sv-room:has([data-sv-demo]) .sv-stage{min-height:242px}\n[data-sv-demo]{position:absolute;left:4%;right:4%;top:5%;font-size:13px;cursor:default;color:#ecf7f6}\n[data-sv-demo] div{display:flex;align-items:center;gap:5px}\n[data-sv-demo] b{flex:1;white-space:nowrap}\n[data-sv-demo] :is(.sv-demo-page,[role]){padding:6px 9px;border:1px solid #86b8ae88;background:#183832;border-radius:10px;box-shadow:0 4px 14px #0004}\n[data-sv-demo] [role=dialog]{display:block;margin:5px 0 0 6%;background:#24374f;border-color:#92c0fa99}\n[data-sv-demo] [role=menu]{margin:5px 0 0 12%;background:#433526;border-color:#ffc85999}\n[data-sv-demo] button{background:#ffffff16;color:#f2f8fc;padding:4px 7px;font-size:12px}\n[data-sv-demo] button[data-sv-action='确认']{color:#19222b;background:#ffda73}\n[data-sv-demo] button[data-sv-action='确认']:enabled:hover{background:#ffecb2}\n.sv-room *{box-sizing:border-box}\n.sv-room small,.sv-help{font-size:12px;color:var(--sv-sub);overflow-wrap:anywhere}\n.sv-fill{flex:1;min-width:0}\n.sv-line{display:flex;align-items:center;gap:7px;min-width:0;flex:none}\n.sv-stage{min-height:150px;flex-shrink:1}\n.sv-tools{border-bottom:1px solid var(--sv-edge);padding-block:3px 8px}\n.sv-tools button{font-size:18px;padding:2px 7px;min-width:30px}\n.sv-list{overflow:auto;flex:1;min-height:138px;overscroll-behavior:contain;scrollbar-width:thin}\n.sv-room article,.sv-thread{padding:9px 8px;border-bottom:1px solid var(--sv-edge)}\n.sv-room article[data-active=true]{padding:10px;border-radius:13px;border:1px solid color-mix(in srgb,var(--sv-gold) 62%,transparent);background:color-mix(in srgb,var(--sv-gold) 6%,var(--dsw-alias-bg-layer-1,#141515))}\n.sv-room em{display:inline-grid;place-items:center;flex:none;min-width:24px;height:24px;font:600 12px system-ui;color:var(--sv-warm);background:var(--sv-tint);border-radius:7px}\n.sv-room article[data-active=true] em{border-radius:50%;color:#1f1b0b;background:var(--sv-gold)}\n.sv-room textarea{display:block;border:0;outline:none;width:100%;min-width:0;margin:6px 0;resize:vertical;color:inherit;background:transparent;font:inherit;padding:8px 4px;border-bottom:1px solid var(--sv-edge)}\n.sv-room textarea:focus{border-bottom-color:var(--sv-warm)}\n.sv-room .sv-save{font-size:13px;background:var(--dsw-alias-interactive-bg-hover,#8882);border-color:var(--sv-edge)}\n.sv-label,.sv-clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.sv-label{max-width:34%;color:var(--sv-sub);font-size:13px}\n.sv-preview{width:28%;flex:none}\n.sv-room .sv-shot{width:100%;height:64px;border:1px solid var(--sv-edge);border-radius:6px;padding:2px;cursor:zoom-in}\n.sv-shot img{width:100%;height:100%;object-fit:contain}\n.sv-lightbox{margin:auto;position:fixed;inset:0;max-width:94vw;max-height:92vh;min-width:min(260px,94vw);padding:12px;border-radius:14px;border:1px solid var(--sv-edge);background:var(--dsw-alias-bg-layer-1,#141515);color:var(--sv-fg);box-shadow:0 12px 60px #0005}\n.sv-lightbox::backdrop{background:#0009}\n.sv-original{overflow:auto;max-height:calc(92vh - 76px);margin-top:8px;overscroll-behavior:contain}\n.sv-original img{display:block;width:auto;max-width:none;height:auto;margin:auto}\n.sv-thread{white-space:pre-wrap;overflow-wrap:anywhere}\n.sv-thread p{margin:5px 0 10px}\n.sv-help{padding:16px 4px}\n.sv-guide-tip{display:none}\n@container (max-width:491px){.sv-guide-tip{display:block;margin-top:6px}}\n.sv-status{max-height:65px;overflow:auto}\n.sv-room .sv-send,.sv-room .sv-send:enabled:hover{padding:11px 16px;border-radius:12px;background:var(--sv-gold);color:#191705;font-weight:700;font-size:15px}\n.sv-room .sv-send:enabled:hover{filter:brightness(1.07)}\n@container (max-width:380px){.sv-tools,.sv-line{gap:3px}.sv-tools button{padding:3px;min-width:27px}.sv-room article{padding:6px}.sv-room .sv-send{font-size:13px;padding:10px}.sv-room article .sv-line:last-child{flex-wrap:wrap}.sv-label{max-width:29%}.sv-heading{display:none}.sv-head button{padding:4px}}\n@container (max-width:275px){.sv-head>svg,.sv-tools>b{display:none}.sv-foot{flex-wrap:wrap}.sv-foot small{min-width:92px}.sv-tools button{min-width:25px;padding:2px}.sv-head button{font-size:12px}.sv-room .sv-send{padding:8px}}\n",createRoom,region,splitReply,createViewer,captureRegion,createDialog,createVoice)
 }}}});

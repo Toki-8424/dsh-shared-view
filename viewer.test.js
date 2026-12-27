@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {resolveObjectURL} from 'node:buffer'
 import {createViewer} from './viewer.js'
 import {projectRow} from './core.js'
+import {createEnglish} from './english.js'
 
 function pasteFixture(read){
   const v=mount(),handlers={},target={closest:()=>null}
@@ -91,7 +92,7 @@ test('Mac 释放按键后才取得图片，下一次菜单粘贴仍生效',async
 })
 
 // Offline harness for the Viewer hook and element contract. No browser or network.
-function mount() {
+function mount(t) {
   const slots = [], effects = [], changes = []
   let cursor, dirty, root, takeovers = 0, sequence = 0
   const Viewer = createViewer({
@@ -112,7 +113,7 @@ function mount() {
         effects.push(() => { slot.cleanup?.(); slot.cleanup = run() })
       }
     }
-  })
+  },t)
   const props = {onChange: change => changes.push(change), onTakeover: () => takeovers++}
   function render(update) {
     Object.assign(props, update)
@@ -242,6 +243,60 @@ test('离线示例逐级开关，按钮同名，关闭后旧蓝标不回放',()=
   v.command('mark');const id=v.changes.at(-1).sourceId;v.click('收起菜单');assert.equal(count(),2)
   assert.notEqual(v.changes.at(-1).sourceId,id);assert.equal(v.get('data-sv-mark'),undefined)
   v.click('关闭弹窗');assert.equal(count(),1);v.click('退出示例');assert.equal(count(),0)
+})
+test('离线改前改后共享拖放变换、原生 range 和明确单图出口',()=>{
+  const v=mount();v.command('mark');v.click('对比示例')
+  const slider=v.get('分割位置');assert.equal(slider.type,'range');assert.equal(slider.value,50)
+  assert.equal(v.changes.at(-1).comparison,true);assert.equal(v.get('data-sv-mark'),undefined)
+  slider.onChange({target:{value:'73'}});v.render();v.click('放大')
+  const layer=cls=>v.nodes().find(n=>n.props.className===cls)
+  assert.equal(layer('sv-side-b').props.style.clipPath,'inset(0 0 0 73%)')
+  assert.equal(layer('sv-twin').props.style.transform,v.get('data-sv-plane').style.transform)
+  v.click('回到单图 B');assert.equal(v.changes.at(-1).side,'B');assert.equal(v.changes.at(-1).comparison,false)
+  assert.equal(v.get('range'),undefined);v.click('对比示例');v.click('回到单图 A');assert.equal(v.changes.at(-1).side,'A')
+})
+test('直接拖动白色手柄与原生 range 同步，边界夹紧，多指与取消后不误动',()=>{
+  const v=mount();v.click('对比示例');const handle=v.nodes().find(n=>n.props.className==='sv-split').props
+  const target={parentElement:{getBoundingClientRect:()=>({left:100,width:300})},setPointerCapture:id=>assert.equal(id,7)}
+  const event={button:0,pointerId:7,isPrimary:true,clientX:250,currentTarget:target,preventDefault(){},stopPropagation(){}}
+  handle.onPointerDown(event)
+  const drag=(clientX,pointerId=7)=>{handle.onPointerMove({...event,clientX,pointerId});v.render();return v.get('range').value}
+  assert.equal(drag(160),20);assert.equal(drag(340,8),20);assert.equal(drag(450),100);assert.equal(drag(50),0)
+  handle.onPointerCancel(event);assert.equal(drag(280),0)
+  handle.onPointerDown(event);assert.equal(drag(280),60);handle.onPointerUp(event);assert.equal(drag(340),60)
+})
+test('英文示例保留同名控件的中文内部协议与 A/B 操作',()=>{
+  const v=mount(createEnglish(true));v.click('Layers demo');v.click('Open dialog');v.click('More')
+  const buttons=v.nodes().filter(n=>n.props['aria-label']==='Confirm');assert.equal(buttons.length,3)
+  assert.ok(buttons.every(b=>b.props['data-sv-action']==='确认'))
+  v.click('A/B demo');assert.equal(v.get('Split position').type,'range');v.click('Show B');assert.equal(v.changes.at(-1).side,'B')
+})
+function comparisonFixture(t){
+  const probes=[];globalThis.Image=class{constructor(){probes.push(this)}}
+  t.after(()=>{delete globalThis.Image})
+  const v=mount();t.after(()=>v.unmount())
+  const select=(name,file=picture())=>{v.get(name).onChange({target:{files:[file]}});v.render()}
+  const load=()=>{v.get('img').onLoad({currentTarget:{naturalWidth:600,naturalHeight:300,parentElement:{parentElement:{getBoundingClientRect:()=>({width:300,height:300})}}}});v.render()}
+  const probe=()=>{select('选择同尺寸图片 B');return probes.at(-1)}
+  const ready=(p,width=600)=>{Object.assign(p,{naturalWidth:width,naturalHeight:300});p.onload();v.render()}
+  select('file');load();return {v,select,load,probe,ready}
+}
+test('B 尺寸不符、解码失败保留 A，过期事件不覆盖新选择，未完成时释放 URL',t=>{
+  const {v,probe,ready}=comparisonFixture(t);const a=v.get('img').src
+  const bad=probe();ready(bad,640);assert.equal(v.get('img').src,a);assert.ok(resolveObjectURL(a));assert.equal(resolveObjectURL(bad.src),undefined)
+  assert.match(v.nodes().find(n=>n.props.role==='alert').children[0],/600×300.*640×300/)
+  const failed=probe();failed.onerror();v.render();assert.equal(resolveObjectURL(failed.src),undefined);assert.equal(v.get('img').src,a)
+  const first=probe(),late=first.onload,second=probe();late();v.render();assert.equal(v.get('range'),undefined);assert.equal(resolveObjectURL(first.src),undefined)
+  v.click('离线地图');assert.equal(resolveObjectURL(second.src),undefined);assert.equal(resolveObjectURL(a),undefined)
+})
+test('B 退出为单图后再比较并选 A，保留正确来源与缩放并回收所有 URL',t=>{
+  const {v,load,probe,ready}=comparisonFixture(t);const first=v.get('img').src
+  const b=probe();ready(b);v.click('放大');v.click('回到单图 B');load()
+  assert.equal(resolveObjectURL(first),undefined);assert.equal(resolveObjectURL(b.src),undefined)
+  const current=v.get('img').src;assert.ok(resolveObjectURL(current));assert.equal(v.changes.at(-1).side,'B')
+  const c=probe();ready(c);v.click('回到单图 A');assert.equal(v.changes.at(-1).side,'A');assert.equal(v.changes.at(-1).scale,1.5)
+  assert.equal(v.get('img').src,current);assert.equal(resolveObjectURL(c.src),undefined)
+  const pending=probe();v.unmount();assert.equal(resolveObjectURL(current),undefined);assert.equal(resolveObjectURL(pending.src),undefined)
 })
 
 test('direct address entry is inert until submit and cancels AI proposal', () => {
