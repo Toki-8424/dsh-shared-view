@@ -10,10 +10,10 @@
 
 打开 [Releases](https://github.com/Toki-8424/dsh-shared-view/releases)，下载对应版本的 `.tgz`。在 DSH 的插件管理页添加本地包。若界面只接受目录，请先解压并选择含 `package.json` 的 `package` 目录，安装后保留该目录。已有内部试用版的用户请先停用旧版，两者共享工具名。
 
-已配置 `dsh` 命令的桌面用户也可以运行以下命令。其他配置请替换 `desktop`。
+桌面版只能通过应用管理 `desktop` 配置。以下命令仅适用于独立的 Web 配置。
 
 ```sh
-dsh plugin --profile desktop add https://github.com/Toki-8424/dsh-shared-view/releases/download/v1.0.0/dsh-shared-view-1.0.0.tgz
+dsh plugin --profile web add https://github.com/Toki-8424/dsh-shared-view/releases/download/v1.0.0/dsh-shared-view-1.0.0.tgz
 ```
 
 在插件管理页确认启用。若入口没有刷新，保存手头工作后重新打开 DSH。初版按 DSH 0.3.0-rc.5 与 0.4.0-rc.1 开发。第三方侧栏可能把入口收在「更多」中。
