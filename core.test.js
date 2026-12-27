@@ -2,9 +2,75 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createRoom,region,batchFor,projectRow,splitReply} from './core.js'
 import {checkedCommand,foldCommands} from './commands.js'
+import {attachmentPreview,panelShortcut,sourceWarning} from './ui.js'
 
 const pt={x:30,y:60,w:0,h:0},screen={width:900,height:800}
 const shot=async()=>({label:'按钮',context:'布局示意',image:'data:image/png;base64,AAAA'})
+test('移除图片和仅追问仍提示发送来源域名端口',async()=>{
+  const {room}=setup();room.setView({label:'localhost:5173',context:'http://localhost:5173 · 缩放 100%'})
+  await room.add(pt,screen,'共享视窗');room.update(1,{image:null,context:'已移除附图'})
+  room.setView({label:'本机图片',context:'本机图片'})
+  assert.match(sourceWarning(room.get()),/域名和端口/)
+  const batch=batchFor(room.get().rows);assert.deepEqual(batch.images,[]);assert.match(batch.text,/localhost:5173/)
+  room.remove(1);assert.equal(sourceWarning(room.get()),'')
+  room.patch({question:'这里呢？'});room.setView({context:'https://example.org:8443 · 缩放 100%'})
+  assert.match(sourceWarning(room.get()),/域名和端口/)
+})
+function drafts(){
+  const data=new Map(),sent=[]
+  const db={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}
+  const open=id=>createRoom(()=>({send:req=>sent.push(req)}),shot,null,id,()=>db)
+  return {data,db,open,sent}
+}
+test('仅手动存文字，跨实例按会话恢复，核对前禁止发送，清除不动编辑区',async()=>{
+  const {data,open,sent}=drafts(),a=open('a')
+  a.setView({sourceId:3,label:'private.example',context:'private'})
+  await a.add(pt,screen,'共享视窗');a.update(1,{note:'第一条'});a.patch({question:'问题'})
+  assert.equal(data.size,0);a.localDraft('save');a.dispose()
+  assert.deepEqual([...data.values()],['【01】第一条\n问题'])
+  const b=open('b');b.localDraft('restore');assert.equal(b.get().question,'')
+  b.patch({question:'其他'});b.localDraft('save')
+  const c=open('a');c.localDraft('restore');assert.equal(c.get().rows.length,0);assert.ok(c.get().review)
+  c.localDraft('clear');assert.deepEqual([...data.values()],['其他']);await c.send();assert.equal(sent.length,0)
+  c.patch({review:'checked'});await c.send();assert.match(sent[0].text,/第一条\n问题/);assert.deepEqual(sent[0].images,[]);assert.equal(c.get().review,false)
+})
+test('草稿拒绝空白、超长和覆盖编辑区，存储拒绝不丢文字',()=>{
+  const {data,db,open}=drafts(),a=open('a')
+  a.localDraft('save');assert.equal(data.size,0)
+  a.patch({question:'已存'});a.localDraft('save');a.patch({question:'编辑中'});a.localDraft('restore')
+  assert.equal(a.get().question,'编辑中');a.patch({question:'a'.repeat(64001)});a.localDraft('save')
+  assert.deepEqual([...data.values()],['已存'])
+  db.setItem=()=>{throw Error('quota')};a.patch({question:'新文字'});a.localDraft('save');assert.match(a.get().status,/空间不足/)
+  assert.equal(a.get().question,'新文字');a.patch({uncertain:true});a.localDraft('clear');assert.equal(data.size,1)
+})
+test('撤销重做保留附图与说明，旧屏幕定位失效，新标注截断重做',async()=>{
+  const {room,add,sent}=setup();await add();await add();room.update(1,{note:'第一条'})
+  room.undo();room.undo();room.invalidatePositions();room.redo();assert.equal(room.get().rows[0].note,'第一条')
+  assert.equal(projectRow(room.get().rows[0]),null);assert.ok(room.get().rows[0].image)
+  await add();room.redo();assert.deepEqual(room.get().rows.map(r=>r.id),[1,3])
+  room.undo();await room.send();assert.equal(sent[0].images.length,1);room.redo();assert.equal(room.get().rows.length,0)
+})
+test('取图未结束和回执不明时撤销无效',async()=>{
+  const {room,add}=setup();const p=add();room.undo();assert.equal(room.get().rows.length,1);await p
+  room.patch({uncertain:true});room.undo();assert.equal(room.get().rows.length,1)
+})
+test('面板快捷键保留编辑区原生撤销，隐藏、输入法、连按均不触发',()=>{
+  const log=[],room={get:()=>({marking:true}),send:()=>log.push('send'),undo:()=>log.push('undo'),redo:()=>log.push('redo')}
+  function key(key,editable=false,extra={},visible=true){
+    const target={matches:()=>editable,closest:selector=>selector==='dialog[open]'?false:editable};panelShortcut({key,target,metaKey:true,preventDefault(){},stopPropagation(){},...extra},room,visible)
+  }
+  key('z',true);key('Enter',true,{repeat:true});key('Enter',true,{nativeEvent:{isComposing:true}});key('z',false,{},false);key('Enter');assert.deepEqual(log,[])
+  key('z');key('Z',false,{shiftKey:true});key('Enter',true,{metaKey:false,ctrlKey:true});assert.deepEqual(log,['undo','redo','send'])
+})
+test('附图使用原生按钮与模态框，展开、关闭核对同一份待发数据',()=>{
+  const image='data:image/png;base64,AAAA',h=(tag,props,...children)=>({tag,props,children})
+  let open=false
+  const ref={current:{showModal(){open=true},close(){open=false}}}
+  const [trigger,dialog]=attachmentPreview(h,ref,image).children
+  assert.equal(trigger.tag,'button');assert.equal(dialog.tag,'dialog');assert.equal(dialog.props.ref,ref)
+  trigger.props.onClick();assert.ok(open);assert.equal(dialog.children[1].children[0].props.src,image)
+  const close=dialog.children[0].children[1];assert.equal(close.tag,'button');close.props.onClick();assert.ok(!open)
+})
 function setup(send=async()=>{},capture=shot,makeVoice){
   const hooks={},sent=[]
   const room=createRoom(cb=>{
@@ -80,7 +146,8 @@ test('标记跟随视图缩放与平移，切源隐藏，过期屏幕坐标不�
 test('语音未结束时不会丢失结果，取消后迟到内容不写入',async()=>{
   let cb
   const {room,add}=setup(undefined,shot,()=>({start(hooks){cb=hooks},stop(){},abort(){}}))
-  await add();room.dictate(1);room.select(null);await add();assert.equal(room.get().selected,1)
+  await add();room.dictate(1);assert.match(room.get().status,/DSH 主机/)
+  room.select(null);await add();assert.equal(room.get().selected,1)
   cb.onText('已识别');cb.onEnd();assert.equal(room.get().rows[0].note,'已识别')
   room.dictate(1);room.stop();cb.onText('迟到');assert.equal(room.get().rows[0].note,'已识别')
 })

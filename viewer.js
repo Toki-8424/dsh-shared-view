@@ -4,7 +4,7 @@ export function bindImagePaste(panel,accept,show,notify){
   const supported=accept.split(',')
   let revision=0,alive=true,handled=false,pressed=false
   const invalidate=()=>{revision++;handled=false;pressed=false}
-  const editable='input,textarea,select,iframe,[contenteditable],[role="textbox"]'
+  const editable='input,textarea,select,iframe,dialog,[contenteditable],[role="textbox"]'
   const focused=()=>{
     const active=doc.activeElement
     return alive&&panel.isConnected&&!doc.hidden&&doc.hasFocus()&&panel.getClientRects().length>0&&
@@ -48,9 +48,34 @@ export function bindImagePaste(panel,accept,show,notify){
     }catch{if(current())notify('无法读取剪贴板图片，请试用 ⌘V 或选择本机图片。')}
   }
   const up=e=>{if(e.key?.toLowerCase()==='v'){pressed=false;handled=false}}
+  // During annotation the SVG overlay is above the stage. Check the visible
+  // panel bounds as well as the event target before accepting a file there.
+  function drop(e){
+    const data=e.dataTransfer
+    if(!alive||!e.isTrusted||e.defaultPrevented||doc.hidden||!panel.isConnected||!panel.getClientRects().length||!Array.from(data?.types||[]).includes('Files'))return
+    const r=panel.getBoundingClientRect()
+    if(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom)return
+    if(panel.querySelector?.('dialog[open]')||(!panel.contains(e.target)&&!e.target.closest?.('.sv-cover')))return
+    e.preventDefault();e.stopPropagation()
+    if(e.type==='dragover'){
+      data.dropEffect='copy';panel.setAttribute('data-sv-drop','');return
+    }
+    clearDrop();invalidate()
+    const files=Array.from(data.files||[])
+    const file=files.find(f=>supported.includes(f.type))
+    if(file)show(file)
+    else notify('请拖入 PNG、JPEG、WebP、GIF 或 AVIF 图片文件。')
+  }
+  const clearDrop=()=>panel.removeAttribute?.('data-sv-drop')
+  const dragEvents={drop,dragover:drop,dragleave:clearDrop,dragend:clearDrop}
+  for(const [type,fn] of Object.entries(dragEvents))doc.addEventListener?.(type,fn,true)
   const events={paste,keydown:key,keyup:up,focusout:invalidate,pointerdown:invalidate}
   for(const [type,fn] of Object.entries(events))panel.addEventListener(type,fn)
-  return ()=>{alive=false;for(const [type,fn] of Object.entries(events))panel.removeEventListener(type,fn)}
+  return ()=>{
+    alive=false;clearDrop()
+    for(const [type,fn] of Object.entries(events))panel.removeEventListener(type,fn)
+    for(const [type,fn] of Object.entries(dragEvents))doc.removeEventListener?.(type,fn,true)
+  }
 }
 
 export function createViewer(React) {
@@ -112,7 +137,7 @@ export function createViewer(React) {
     [data-sv-viewer]{--sv-panel:var(--dsw-alias-bg-layer-1,#141515);--sv-line:var(--dsw-alias-border-l2,#474747);--sv-hover:var(--dsw-alias-interactive-bg-hover,#8882);width:100%;height:100%;min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px;color:var(--dsw-alias-label-primary,#ededed);font:14px/1.45 system-ui,sans-serif}
     [data-sv-viewer] *{box-sizing:border-box}
     [data-sv-viewer] :is(button,input){color:inherit;font:inherit;background:transparent;border:0;min-width:0;border-radius:7px;padding:6px 8px}
-    [data-sv-viewer] button{cursor:pointer;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+    [data-sv-viewer] button{cursor:pointer;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:28px;min-height:28px;padding:5px}
     [data-sv-viewer] button:hover{background:var(--sv-hover)}
     [data-sv-viewer] :focus-visible{outline:2px solid var(--dsw-alias-accent-primary,#bddb39);outline-offset:-2px}
     [data-sv-viewer] form,[data-sv-viewer] form label,[data-sv-viewer] aside{display:flex;align-items:center;gap:4px;min-width:0}
@@ -123,9 +148,11 @@ export function createViewer(React) {
     [data-sv-plane]>:is(svg,img,iframe){display:block;width:100%;height:100%;border:0;object-fit:contain}
     [data-sv-mark]{position:absolute;border:2px solid #439bff;border-radius:8px;background:#439bff21;pointer-events:none}
     [data-sv-mark] span{display:inline-block;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 6px;border-radius:10px;background:#1564c7;color:white;font-size:12px;font-weight:650;transform-origin:0 0}
-    [data-sv-viewer] aside{position:absolute;bottom:10px;right:10px;max-width:calc(100% - 20px);overflow:auto;background:var(--sv-panel);border:1px solid var(--sv-line);border-radius:9px;padding:2px;font-size:13px}
+    [data-sv-viewer] aside{position:absolute;bottom:8px;right:8px;max-width:calc(100% - 16px);overflow:auto;background:var(--sv-panel);border:1px solid var(--sv-line);border-radius:10px;padding:2px;font-size:13px;box-shadow:0 2px 8px #0002}
     [data-sv-viewer] [role=alert]{background:var(--sv-panel);border:1px solid var(--sv-line);padding:8px 12px;border-radius:9px;overflow:auto;max-height:50%;overflow-wrap:anywhere}
     [data-sv-viewer] :is([role=alert],small) button{background:var(--sv-hover);border:1px solid var(--sv-line);margin:4px 8px 0 0}
+    [data-sv-viewer] small button{max-width:100%;white-space:normal}
+    @container (max-width:340px){[data-sv-viewer] aside button:first-child:not(:has(svg)){white-space:normal;max-width:82px;font-size:12px}}
   `
   function icon(d) {
     return h('svg', {width: 17, height: 17, viewBox: '0 0 24 24', 'aria-hidden': true, style: {flex: 'none'}},
@@ -134,15 +161,17 @@ export function createViewer(React) {
   function button(name, onClick, child = name) {
     return h('button', {type: 'button', title: name, 'aria-label': name, onClick}, child)
   }
-  return function Viewer({command, onChange, onTakeover, paused,panelRef,visible}) {
+  return function Viewer({command, onChange, onTakeover, paused,panelRef,visible,initialSourceId=0,marking=false,onExitMarking}) {
     const [source, setSource] = useState(map)
     const [view, setView] = useState(home)
     const [address, setAddress] = useState('')
     const [pending, setPending] = useState(null)
     const [error, setError] = useState('')
-    const [interactive, setInteractive] = useState(false)
+    const [operate, setInteractive] = useState(false)
+    const interactive=operate&&!marking
+    useEffect(()=>{if(marking)setInteractive(false)},[marking])
     const [scripts, setScripts] = useState(false)
-    const [sourceId, setSourceId] = useState(0)
+    const [sourceId, setSourceId] = useState(initialSourceId)
     const picker = useRef(null), drag = useRef(null), last = useRef(null)
     const {x, y, scale, marks} = view
     const web = source.kind === 'web'
@@ -260,19 +289,23 @@ export function createViewer(React) {
         h('div', {dir: 'ltr'}, pending.target.src), '打开后会连接此地址。', h('br'),
         button('确认打开', () => open(pending.target, pending.view)), button('取消', take)),
       error && h('div', {role: 'alert'}, error, button('关闭提示', () => setError(''))),
-      h('div', {'data-sv-stage': '',tabIndex:0,'aria-label':'共享画面，按 Ctrl+V 或 ⌘V 粘贴图片'},
+      h('div', {'data-sv-stage': '',tabIndex:0,'aria-label':'共享画面，拖入图片或按 Ctrl+V 或 ⌘V 粘贴图片'},
         h('div', {'data-sv-plane': '', style: {transform: `translate(${percent(.5 - x * scale)}, ${percent(.5 - y * scale)}) scale(${scale})`,
           cursor: interactive ? 'auto' : 'grab', touchAction: interactive ? 'auto' : 'none'},
           onPointerDown: start, onPointerMove: pan, onLostPointerCapture: () => { drag.current = null }}, surface,
           ...marks.map((m, i) => h('div', {key: i, 'data-sv-mark': '', style: {left: percent(m.x), top: percent(m.y), width: percent(m.w), height: percent(m.height), borderWidth: 2 / scale}},
             h('span', {style: {transform: `scale(${1 / scale})`}}, m.text || String(i + 1).padStart(2, '0'))))),
         h('aside', {'aria-label': '视图工具'},
-          web && button(interactive ? '拖动画面' : '操作网页', () => { take(); setInteractive(!interactive) }),
+          web && button(interactive ? '拖动画面' : marking ? '退出标注并操作网页' : '操作网页', () => {
+            take()
+            if(marking)onExitMarking?.()
+            setInteractive(!interactive)
+          }),
           button('缩小', () => adjust({action: 'zoom', scale: scale / 1.5}), icon('M5 12h14')),
           button('复位并清除 AI 标记', () => adjust({action: 'reset'}), percent(scale)),
           button('放大', () => adjust({action: 'zoom', scale: scale * 1.5}), icon('M5 12h14 M12 5v14')))),
       web && h('small', null,
-        (interactive || scripts) && button(scripts ? '禁用脚本并重载' : '允许本站运行脚本', () => { take(); setScripts(!scripts) }),
-        scripts ? `已允许 ${source.label} 本次加载运行脚本。` : '受限预览 · 脚本已禁用，网站可能禁止嵌入。'))
+        (interactive || scripts) && button(scripts ? '禁用脚本并重载' : '允许本次加载运行脚本（含重定向）', () => { take(); setScripts(!scripts) }),
+        scripts ? '本次加载允许脚本，含重定向。' : '受限预览 · 脚本已禁用，网站可能禁止嵌入。'))
   }
 }

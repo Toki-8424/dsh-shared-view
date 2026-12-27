@@ -1,6 +1,6 @@
 export function createVoice(ctx) {
   const providerId = 'sensevoice-local'
-  const unavailable = '本地语音未就绪，请使用系统听写。'
+  const unavailable = 'DSH 主机语音识别未就绪，请使用系统听写。'
   const rate = 16000
   let current
 

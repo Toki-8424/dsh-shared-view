@@ -5,8 +5,10 @@ import {createViewer} from './viewer.js'
 
 function pasteFixture(read){
   const v=mount(),handlers={},target={closest:()=>null}
-  const doc={activeElement:target,hasFocus:()=>true,defaultView:{navigator:{platform:'MacIntel',clipboard:{read}}}}
+  const doc={activeElement:target,hasFocus:()=>true,defaultView:{navigator:{platform:'MacIntel',clipboard:{read}}},
+    addEventListener:(key,fn)=>handlers[key]=fn,removeEventListener:key=>delete handlers[key]}
   const panel={ownerDocument:doc,isConnected:true,getClientRects:()=>[{}],contains:node=>node===target,
+    getBoundingClientRect:()=>({left:20,right:100,top:0,bottom:100}),setAttribute(){},removeAttribute(){},
     addEventListener:(key,fn)=>handlers[key]=fn,removeEventListener:key=>delete handlers[key]}
   v.render({panelRef:{current:panel},visible:true})
   const paste=(files=[],items=[])=>{
@@ -20,6 +22,20 @@ function pasteFixture(read){
   return {v,target,doc,handlers,panel,paste,key}
 }
 const picture=()=>new Blob(['test'],{type:'image/png'})
+test('仅面板内或标注遮罩下拖入文件，纯链接、外部、超限、错误类型不换图',()=>{
+  const {v,target,handlers}=pasteFixture()
+  const drop=(files,extra={})=>{
+    let handled=false
+    handlers.drop({type:'drop',target,isTrusted:true,clientX:60,clientY:30,dataTransfer:{types:['Files'],files},preventDefault(){handled=true},stopPropagation(){},...extra})
+    v.render();return handled
+  }
+  assert.ok(!drop([picture()],{clientX:19}));assert.ok(!drop([picture()],{target:{closest:()=>null}}))
+  assert.ok(!drop([picture()],{isTrusted:false}));assert.ok(!drop([],{dataTransfer:{types:['text/uri-list']}}))
+  assert.ok(drop([picture(),picture()],{target:{closest:sel=>sel==='.sv-cover'}}));const url=v.get('img').src
+  assert.ok(drop([{type:'image/svg+xml',size:1}]));assert.ok(drop([{type:'image/png',size:33554433}]))
+  assert.equal(v.get('img').src,url);assert.equal(v.takeovers(),1)
+  assert.ok(drop([picture()]));assert.equal(resolveObjectURL(url),undefined);v.unmount();assert.deepEqual(Object.keys(handlers),[])
+})
 test('粘贴纯图片和多文件，复用本机图片且换图与卸载释放 URL',()=>{
   const {v,paste}=pasteFixture()
   assert.equal(v.get('data-sv-stage').tabIndex,0)
@@ -153,15 +169,25 @@ test('invalid external proposals replace pending approval and never produce a fr
   }
 })
 
+test('网页操作与标注互斥，退出标注不自动恢复网页交互',()=>{
+  const v=mount();let exits=0
+  v.command('open',{url:'https://example.org'});v.click('确认打开');v.click('操作网页')
+  assert.equal(v.get('iframe').style.pointerEvents,'auto')
+  v.render({marking:true,onExitMarking:()=>{exits++}})
+  assert.equal(v.get('iframe').tabIndex,-1);assert.equal(v.get('iframe').style.pointerEvents,'none')
+  v.render({marking:false});assert.equal(v.get('iframe').tabIndex,-1)
+  v.render({marking:true});v.click('退出标注并操作网页');assert.equal(exits,1)
+  assert.equal(v.get('iframe').tabIndex,-1);v.render({marking:false});assert.equal(v.get('iframe').tabIndex,0)
+})
 test('only an explicit click grants scripts, isolated to the approved load', () => {
   const v = mount()
   v.command('open', {url: 'https://example.org/a'})
   v.click('确认打开')
-  assert.equal(v.get('允许本站运行脚本'), undefined)
+  assert.equal(v.get('允许本次加载运行脚本（含重定向）'), undefined)
   const original = v.get('iframe')
   v.click('操作网页')
   assert.equal(v.get('iframe').sandbox, '')
-  v.click('允许本站运行脚本')
+  v.click('允许本次加载运行脚本（含重定向）')
   const enabled = v.get('iframe')
   assert.notEqual(enabled.key, original.key)
   assert.equal(enabled.sandbox, 'allow-scripts')
@@ -172,7 +198,7 @@ test('only an explicit click grants scripts, isolated to the approved load', () 
   assert.equal(attrs.get('sandbox'), '')
   v.click('禁用脚本并重载')
   assert.equal(v.get('iframe').sandbox, '')
-  v.click('允许本站运行脚本')
+  v.click('允许本次加载运行脚本（含重定向）')
   v.get('输入网址').onChange({target: {value: 'https://example.org/b'}})
   v.render()
   v.get('form').onSubmit({preventDefault() {}})

@@ -1,6 +1,7 @@
 .sv-room,.sv-trigger,.sv-card,.sv-cover{--sv-gold:#ffce41;--sv-edge:var(--dsw-alias-border-l2,#474747);--sv-sub:var(--dsw-alias-label-secondary,#a8aaab);--sv-fg:var(--dsw-alias-label-primary,#ededed);--sv-warm:color-mix(in srgb,var(--sv-gold) 70%,var(--sv-fg));--sv-tint:color-mix(in srgb,var(--sv-gold) 11%,transparent);color:var(--sv-fg);box-sizing:border-box}
 .sv-cover{position:fixed;inset:0;z-index:2147480000;width:100vw;height:100vh;pointer-events:none;color:var(--sv-gold);user-select:none;overflow:hidden}
 .sv-card,.sv-room button,.sv-trigger{font:inherit;cursor:pointer;border:1px solid transparent;background:transparent;color:inherit;border-radius:8px;padding:6px 8px;white-space:nowrap;flex:none;line-height:1.35;-webkit-app-region:no-drag}
+.sv-trigger,.sv-room button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:28px;min-width:28px}
 .sv-trigger{font-size:13px;margin-inline:3px}
 .sv-card{display:flex;align-items:center;gap:16px;padding:14px 18px;text-align:left;border-radius:12px;border-color:#9eb23b9c;background:#a4bc3912;width:100%;min-width:0}
 .sv-card small{display:block;color:var(--sv-sub);margin-top:5px;overflow:hidden;text-overflow:ellipsis}
@@ -8,15 +9,26 @@
 .sv-room button:disabled{opacity:.46;cursor:default}
 .sv-room button:focus-visible,.sv-trigger:focus-visible,.sv-card:focus-visible{outline:2px solid var(--sv-gold);outline-offset:-2px}
 .sv-trigger[aria-pressed=true],.sv-room button[aria-pressed=true]{background:var(--sv-tint);border-color:color-mix(in srgb,var(--sv-gold) 40%,transparent);color:var(--sv-warm)}
-.sv-room{display:flex;flex-direction:column;gap:9px;width:100%;height:100%;padding:10px 14px 14px;min-width:0;overflow:auto;font:14px/1.45 system-ui,sans-serif;container-type:inline-size}
+.sv-room{background:Canvas;background:rgb(from var(--sv-fg) clamp(17,calc((128 - g) * 255),250) clamp(18,calc((128 - g) * 255),250) clamp(21,calc((128 - g) * 255),252));display:flex;flex-direction:column;gap:7px;width:100%;height:100%;padding:9px 10px 10px;min-width:0;overflow:auto;font:14px/1.45 system-ui,sans-serif;container-type:inline-size;scrollbar-width:thin}
+.sv-room[data-sv-drop] [data-sv-stage]{outline:2px dashed var(--sv-gold);outline-offset:-4px}
+.sv-room[data-sv-drop] [data-sv-stage]::after{content:'松开打开图片';position:absolute;inset:0;display:grid;place-items:center;background:#101514cc;color:white;pointer-events:none}
+.sv-head,.sv-tools,.sv-local .sv-line{flex-wrap:wrap}
+.sv-head button,.sv-local button{font-size:13px;padding:4px 6px}
+.sv-mode{display:inline-flex;align-items:center;gap:5px}
+.sv-mode:before{content:'';width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-accent-primary,#bddb39)}
+.sv-local{flex:none;font-size:12px;color:var(--sv-sub);border-top:1px solid var(--sv-edge)}
+.sv-local summary{cursor:pointer;line-height:26px}
+.sv-local button{margin-block:4px;background:var(--dsw-alias-interactive-bg-hover,#8882);color:var(--sv-fg)}
+.sv-review{display:flex;min-height:28px;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.sv-foot strong{color:var(--sv-fg)}
 .sv-room *{box-sizing:border-box}
 .sv-room small,.sv-help{font-size:12px;color:var(--sv-sub);overflow-wrap:anywhere}
 .sv-fill{flex:1;min-width:0}
 .sv-line{display:flex;align-items:center;gap:7px;min-width:0;flex:none}
-.sv-stage{height:42%;min-height:162px;flex-shrink:1}
+.sv-stage{min-height:150px;flex-shrink:1}
 .sv-tools{border-bottom:1px solid var(--sv-edge);padding-block:3px 8px}
 .sv-tools button{font-size:18px;padding:2px 7px;min-width:30px}
-.sv-list{overflow:auto;flex:1;min-height:170px;overscroll-behavior:contain;scrollbar-width:thin}
+.sv-list{overflow:auto;flex:1;min-height:138px;overscroll-behavior:contain;scrollbar-width:thin}
 .sv-room article,.sv-thread{padding:9px 8px;border-bottom:1px solid var(--sv-edge)}
 .sv-room article[data-active=true]{padding:10px;border-radius:13px;border:1px solid color-mix(in srgb,var(--sv-gold) 62%,transparent);background:color-mix(in srgb,var(--sv-gold) 6%,var(--dsw-alias-bg-layer-1,#141515))}
 .sv-room em{display:inline-grid;place-items:center;flex:none;min-width:24px;height:24px;font:600 12px system-ui;color:var(--sv-warm);background:var(--sv-tint);border-radius:7px}
@@ -26,8 +38,13 @@
 .sv-room .sv-save{font-size:13px;background:var(--dsw-alias-interactive-bg-hover,#8882);border-color:var(--sv-edge)}
 .sv-label,.sv-clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sv-label{max-width:34%;color:var(--sv-sub);font-size:13px}
-.sv-shot{display:block;max-width:30%;height:44px;object-fit:contain}
-.sv-shot:hover{height:auto;max-height:155px;max-width:65%}
+.sv-preview{width:28%;flex:none}
+.sv-room .sv-shot{width:100%;height:64px;border:1px solid var(--sv-edge);border-radius:6px;padding:2px;cursor:zoom-in}
+.sv-shot img{width:100%;height:100%;object-fit:contain}
+.sv-lightbox{margin:auto;position:fixed;inset:0;max-width:94vw;max-height:92vh;min-width:min(260px,94vw);padding:12px;border-radius:14px;border:1px solid var(--sv-edge);background:var(--dsw-alias-bg-layer-1,#141515);color:var(--sv-fg);box-shadow:0 12px 60px #0005}
+.sv-lightbox::backdrop{background:#0009}
+.sv-original{overflow:auto;max-height:calc(92vh - 76px);margin-top:8px;overscroll-behavior:contain}
+.sv-original img{display:block;width:auto;max-width:none;height:auto;margin:auto}
 .sv-thread{white-space:pre-wrap;overflow-wrap:anywhere}
 .sv-thread p{margin:5px 0 10px}
 .sv-help{padding:16px 4px}
@@ -36,4 +53,5 @@
 .sv-status{max-height:65px;overflow:auto}
 .sv-room .sv-send,.sv-room .sv-send:enabled:hover{padding:11px 16px;border-radius:12px;background:var(--sv-gold);color:#191705;font-weight:700;font-size:15px}
 .sv-room .sv-send:enabled:hover{filter:brightness(1.07)}
-@container (max-width:380px){.sv-tools,.sv-line{gap:3px}.sv-tools button{padding:3px;min-width:25px}.sv-room article{padding:6px}.sv-room .sv-send{font-size:13px;padding:10px}.sv-room article .sv-line:last-child{flex-wrap:wrap}.sv-label{max-width:29%}}
+@container (max-width:380px){.sv-tools,.sv-line{gap:3px}.sv-tools button{padding:3px;min-width:27px}.sv-room article{padding:6px}.sv-room .sv-send{font-size:13px;padding:10px}.sv-room article .sv-line:last-child{flex-wrap:wrap}.sv-label{max-width:29%}.sv-heading{display:none}.sv-head button{padding:4px}}
+@container (max-width:275px){.sv-head>svg,.sv-tools>b{display:none}.sv-foot{flex-wrap:wrap}.sv-foot small{min-width:92px}.sv-tools button{min-width:25px;padding:2px}.sv-head button{font-size:12px}.sv-room .sv-send{padding:8px}}

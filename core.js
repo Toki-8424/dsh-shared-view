@@ -33,10 +33,10 @@ export function projectRow(row,plane,sourceId) {
   return {...row,rect,points}
 }
 
-export function createRoom(makeDialog,capture,makeVoice) {
+export function createRoom(makeDialog,capture,makeVoice,sessionId,storage=()=>globalThis.localStorage) {
   const listeners=new Set(),seen=new Set()
   let serial=0,dialog,closed=false,scheduled,queue=[],speech
-  let state={rows:[],selected:null,marking:false,tool:'框选',paused:false,status:'',busy:false,question:'',history:[],view:{},recording:false}
+  let state={rows:[],redo:[],selected:null,marking:false,tool:'框选',paused:false,status:'',busy:false,question:'',history:[],view:{},recording:false,review:false}
   const get=()=>state
   const patch=changes=>{
     if(closed)return
@@ -44,6 +44,44 @@ export function createRoom(makeDialog,capture,makeVoice) {
     listeners.forEach(fn=>fn())
   }
   const update=(id,changes)=>patch({rows:state.rows.map(item=>item.id===id?{...item,...changes}:item)})
+  const key=sessionId&&`eva-shared-view:draft:v1:${sessionId}`
+  const locked=()=>closed||state.sending||state.uncertain||state.recording
+  function localDraft(action){
+    if(!key||locked())return
+    try{
+      const db=storage()
+      if(action==='clear'){
+        db.removeItem(key)
+        return patch({status:'已清除本机会话副本，编辑区保留'})
+      }
+      if(action==='save'){
+        const text=[...state.rows.map((r,i)=>r.note.trim()?`【${String(i+1).padStart(2,'0')}】${r.note}`:''),state.question].filter(Boolean).join('\n')
+        if(!text.trim())return patch({status:'请先填写标注说明或追问'})
+        if(text.length>64000)return patch({status:'文字超过 64000 字符，未保存'})
+        db.setItem(key,text)
+        return patch({status:'已保存当前文字快照，不含图片与位置'})
+      }
+      if(action!=='restore')return
+      if(state.rows.length||state.question)return patch({status:'编辑区非空，未覆盖'})
+      const text=db.getItem(key)
+      if(!text?.trim()||text.length>64000)return patch({status:'没有可恢复的本机文字'})
+      patch({question:text,review:true,marking:false,status:'已恢复为追问，请核对是否已发送过'})
+    }catch{patch({status:'本机存储不可用或空间不足，操作未完成'})}
+  }
+  function undo(){
+    const row=state.rows.at(-1)
+    if(locked()||!row||row.loading)return
+    patch({rows:state.rows.slice(0,-1),selected:state.selected===row.id?null:state.selected,redo:[...state.redo.slice(-19),row]})
+  }
+  function redo(){
+    const row=state.redo.at(-1)
+    if(locked()||!row)return
+    patch({rows:[...state.rows,row],selected:row.id,redo:state.redo.slice(0,-1)})
+  }
+  function invalidatePositions(){
+    const stale=r=>r.ratio||r.stale?r:{...r,stale:true}
+    if([...state.rows,...state.redo].some(r=>!r.ratio&&!r.stale))patch({rows:state.rows.map(stale),redo:state.redo.map(stale)})
+  }
   const stop=()=>{const old=speech;speech=null;old?.abort();if(state.recording)patch({recording:false})}
   function select(id){if(state.sending||state.uncertain||state.recording)return;patch({selected:id})}
   function remove(id){
@@ -56,7 +94,7 @@ export function createRoom(makeDialog,capture,makeVoice) {
     if(state.recording)return patch({status:'请先结束语音，待识别完成后再画下一条'})
     const id=++serial,view=source==='共享视窗'?state.view:null
     const item={id,rect,screen,source,points,ratio,sourceId:view?.sourceId,note:'',label:view?.label||source,tool:points?state.tool:rect.w?'框选':'点选',loading:true}
-    patch({rows:[...state.rows,item],selected:id,status:''})
+    patch({rows:[...state.rows,item],redo:[],selected:id,status:''})
     let shot
     try{shot=await capture(rect)}catch{}
     if(closed||!state.rows.some(row=>row.id===id))return
@@ -100,10 +138,10 @@ export function createRoom(makeDialog,capture,makeVoice) {
   function reply({id,text,done}){
     if(closed||state.active!==id)return
     patch({history:state.history.map(h=>h.id===id?{...h,text,done}:h),busy:!done,...(done?{active:null}:{} ),
-      ...(done&&state.uncertain?{uncertain:false,rows:[],selected:null,question:'',marking:false,status:'已收到侧边回复'}:{})})
+      ...(done&&state.uncertain?{uncertain:false,rows:[],redo:[],selected:null,question:'',review:false,marking:false,status:'已收到侧边回复'}:{})})
   }
   async function send(){
-    if(closed||state.sending||state.busy||state.uncertain||state.recording||state.rows.some(r=>r.loading))return
+    if(locked()||state.review===true||state.busy||state.rows.some(r=>r.loading))return
     const {rows,question,view}=state
     if(!rows.length&&!question.trim())return
     const id=String(++serial),request=batchFor(rows,question,view)
@@ -112,9 +150,9 @@ export function createRoom(makeDialog,capture,makeVoice) {
     try{
       dialog??=makeDialog({onStatus:status=>patch({status}),onReply:reply,onCommand:command})
       await dialog.send({id,...request})
-      patch({rows:[],selected:null,question:'',marking:false,sending:false})
+      patch({rows:[],redo:[],selected:null,question:'',review:false,marking:false,sending:false})
     }catch(error){
-      if(state.active!==id){patch({sending:false,rows:[],selected:null,question:'',marking:false});return}
+      if(state.active!==id){patch({sending:false,rows:[],redo:[],selected:null,question:'',review:false,marking:false});return}
       const uncertain=!!error?.uncertain
       patch({sending:false,busy:uncertain,uncertain,active:uncertain?id:null,
         history:uncertain?state.history:state.history.filter(h=>h.id!==id),
@@ -124,10 +162,10 @@ export function createRoom(makeDialog,capture,makeVoice) {
   function dictate(id){
     if(state.sending||state.uncertain)return
     if(speech){speech.stop();return}
-    const hint='本机语音识别不可用。光标已放好，可从系统「编辑」菜单启动听写。'
+    const hint='DSH 主机语音识别不可用。光标已放好，可从系统「编辑」菜单启动听写。'
     try{
       const rec=makeVoice()
-      speech=rec;patch({recording:true,status:'仅使用本机语音识别'})
+      speech=rec;patch({recording:true,status:'录音将交由 DSH 主机识别'})
       rec.start({onText(text){
         if(speech!==rec)return
         patch({status:''})
@@ -137,7 +175,7 @@ export function createRoom(makeDialog,capture,makeVoice) {
       onEnd(){if(speech===rec){speech=null;patch({recording:false})}}})
     }catch{stop();patch({status:hint})}
   }
-  return {get,patch,update,select,remove,add,send,dictate,stop,command,takeover,resume,setView,
+  return {get,patch,update,select,remove,add,send,dictate,stop,command,takeover,resume,setView,undo,redo,localDraft,invalidatePositions,
     subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
     dispose(){closed=true;listeners.clear();stop();clearTimeout(scheduled);dialog?.dispose()}}
 }
