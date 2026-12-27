@@ -1,3 +1,5 @@
+import {paintedBox} from './core.js'
+
 // Bound to the visible panel only. Never observe clipboard activity elsewhere.
 export function bindImagePaste(panel,accept,show,notify){
   const doc=panel.ownerDocument,nav=doc.defaultView.navigator
@@ -172,17 +174,40 @@ export function createViewer(React) {
     useEffect(()=>{if(marking)setInteractive(false)},[marking])
     const [scripts, setScripts] = useState(false)
     const [sourceId, setSourceId] = useState(initialSourceId)
+    const [frameId,setFrameId]=useState(0)
+    const [demo,setDemo]=useState(0)
+    const [box,setBox]=useState(null)
+    const [natural,setNatural]=useState(null)
+    const image=source.kind==='image'||source.kind==='remote'
+    // Keep the plane itself exactly on the contained bitmap. Its percentages
+    // are then image-relative for AI marks, zoom, drag and yellow selections.
+    useEffect(()=>{
+      if(!natural)return
+      const {stage,width,height}=natural
+      const measure=()=>{
+        const bounds=stage.getBoundingClientRect()
+        setBox(paintedBox({x:0,y:0,width:bounds.width,height:bounds.height},{width,height}))
+      }
+      measure()
+      if(typeof ResizeObserver==='undefined')return
+      const observer=new ResizeObserver(measure)
+      observer.observe(stage)
+      return ()=>observer.disconnect()
+    },[natural])
     const picker = useRef(null), drag = useRef(null), last = useRef(null)
     const {x, y, scale, marks} = view
     const web = source.kind === 'web'
     const context = `${source.origin || source.label} · 缩放 ${percent(scale)} · 中心 ${percent(x)}, ${percent(y)} · 标记 ${marks.length} 处`
-    useEffect(() => { onChange?.({label: source.label, context, sourceId, x, y, scale}) }, [source, context, sourceId, x, y, scale])
+    useEffect(() => { onChange?.({label: source.label, context, sourceId, x, y, scale,web}) }, [source, context, sourceId, x, y, scale])
     useEffect(() => () => {
       if (source.kind === 'image') URL.revokeObjectURL(source.src)
     }, [source])
 
     function open(next, initial = home) {
       drag.current = null
+      setBox(null);setNatural(null)
+      setDemo(0)
+      setFrameId(id=>id+1)
       setScripts(false)
       setSourceId(id => id + 1)
       setSource(next)
@@ -196,6 +221,13 @@ export function createViewer(React) {
       setPending(null)
       setError('')
       onTakeover?.()
+    }
+    function invalidate(){
+      setSourceId(id=>id+1)
+      setView(old=>({...old,marks:[]}))
+    }
+    function demoLevel(level){
+      take();onExitMarking?.();setDemo(level);invalidate();setView(home)
     }
     useEffect(() => {
       if (paused) setPending(null)
@@ -245,7 +277,7 @@ export function createViewer(React) {
     }
     function start(event) {
       if (event.button !== 0 || interactive || drag.current) return
-      const rect = event.currentTarget.parentElement.getBoundingClientRect()
+      const rect = box||event.currentTarget.parentElement.getBoundingClientRect()
       if (!rect.width || !rect.height) return
       event.currentTarget.setPointerCapture(event.pointerId)
       drag.current = {id: event.pointerId, rect, scale, x, y, left: event.clientX, top: event.clientY}
@@ -265,19 +297,26 @@ export function createViewer(React) {
       // Tighten the sandbox for subsequent navigations. The loaded document
       // keeps its original permissions until it is replaced.
       const frame = event.currentTarget
+      invalidate()
       if (!scripts) return
       if (frame.getAttribute('sandbox') === 'allow-scripts') frame.setAttribute('sandbox', '')
       else setScripts(false)
     }
-    const surface = web ? h('iframe', {key: `${sourceId}-${scripts}`, title: source.label, sandbox: scripts ? 'allow-scripts' : '', referrerPolicy: 'no-referrer', src: source.src, onLoad: loaded,
+    const surface = web ? h('iframe', {key: `${frameId}-${scripts}`, title: source.label, sandbox: scripts ? 'allow-scripts' : '', referrerPolicy: 'no-referrer', src: source.src, onLoad: loaded,
       tabIndex: interactive ? 0 : -1, style: {pointerEvents: interactive ? 'auto' : 'none', background: 'white'}})
-      : source.kind !== 'map' ? h('img', {src: source.src, alt: source.label, draggable: false, referrerPolicy: 'no-referrer',
+      : source.kind !== 'map' ? h('img', {key:frameId,src: source.src, alt: source.label, draggable: false, referrerPolicy: 'no-referrer',
+        onLoad:e=>{
+          const img=e.currentTarget
+          if(img.isConnected===false||img.currentSrc&&img.currentSrc!==source.src)return
+          setNatural({stage:img.parentElement.parentElement,width:img.naturalWidth,height:img.naturalHeight})
+        },
         'data-sv-external': source.kind === 'remote' ? '' : undefined,
         onError: () => setError('图片无法加载，请重新选择。')}) : localMap
     return h('section', {'data-sv-viewer': '', 'aria-label': '共享视窗内容'},
       h('style', null, css),
       h('form', {onSubmit: submit},
         button('离线地图', () => { take(); open(map) }, icon('M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15')),
+        source.kind==='map'&&button(demo?'退出示例':'图层示例',()=>demoLevel(demo?0:1)),
         h('label', null, icon('M9 15l6-6 M8 11l-2 2a4 4 0 005 6l3-3 M16 13l3-3a4 4 0 00-6-6l-3 3'),
           h('input', {style: {flex: 1}, type: 'text', inputMode: 'url', autoComplete: 'off', spellCheck: false,
             'aria-label': '输入网址', placeholder: `${source.label} · 输入网址`, value: address, maxLength: 4096,
@@ -290,14 +329,20 @@ export function createViewer(React) {
         button('确认打开', () => open(pending.target, pending.view)), button('取消', take)),
       error && h('div', {role: 'alert'}, error, button('关闭提示', () => setError(''))),
       h('div', {'data-sv-stage': '',tabIndex:0,'aria-label':'共享画面，拖入图片或按 Ctrl+V 或 ⌘V 粘贴图片'},
-        h('div', {'data-sv-plane': '', style: {transform: `translate(${percent(.5 - x * scale)}, ${percent(.5 - y * scale)}) scale(${scale})`,
+        h('div', {'data-sv-plane': '', style: {...(image&&box?{left:box.x,top:box.y,width:box.width,height:box.height,right:'auto',bottom:'auto'}:{}),
+          transform: `translate(${percent(.5 - x * scale)}, ${percent(.5 - y * scale)}) scale(${scale})`,
           cursor: interactive ? 'auto' : 'grab', touchAction: interactive ? 'auto' : 'none'},
           onPointerDown: start, onPointerMove: pan, onLostPointerCapture: () => { drag.current = null }}, surface,
-          ...marks.map((m, i) => h('div', {key: i, 'data-sv-mark': '', style: {left: percent(m.x), top: percent(m.y), width: percent(m.w), height: percent(m.height), borderWidth: 2 / scale}},
+          !!demo&&h('div',{'data-sv-demo':'',onPointerDown:e=>e.stopPropagation()},
+            h('div',{className:'sv-demo-page'},h('b',null,'页面'),button('确认',()=>demoLevel(2)),button(demo>1?'关闭弹窗':'打开弹窗',()=>demoLevel(demo>1?1:2))),
+            demo>1&&h('div',{role:'dialog','aria-label':'示例弹窗'},
+              h('div',null,h('b',null,'弹窗'),button('确认',()=>demoLevel(1)),button(demo>2?'收起菜单':'更多操作',()=>demoLevel(demo>2?2:3))),
+              demo>2&&h('div',{role:'menu','aria-label':'示例菜单'},h('b',null,'菜单'),button('确认',()=>demoLevel(2))))),
+          ...marks.map((m, i) => h('div', {key: i, 'data-sv-mark': '', style: {visibility:image&&!box?'hidden':'visible',left: percent(m.x), top: percent(m.y), width: percent(m.w), height: percent(m.height), borderWidth: 2 / scale}},
             h('span', {style: {transform: `scale(${1 / scale})`}}, m.text || String(i + 1).padStart(2, '0'))))),
         h('aside', {'aria-label': '视图工具'},
           web && button(interactive ? '拖动画面' : marking ? '退出标注并操作网页' : '操作网页', () => {
-            take()
+            take();invalidate()
             if(marking)onExitMarking?.()
             setInteractive(!interactive)
           }),
@@ -305,7 +350,8 @@ export function createViewer(React) {
           button('复位并清除 AI 标记', () => adjust({action: 'reset'}), percent(scale)),
           button('放大', () => adjust({action: 'zoom', scale: scale * 1.5}), icon('M5 12h14 M12 5v14')))),
       web && h('small', null,
-        (interactive || scripts) && button(scripts ? '禁用脚本并重载' : '允许本次加载运行脚本（含重定向）', () => { take(); setScripts(!scripts) }),
-        scripts ? '本次加载允许脚本，含重定向。' : '受限预览 · 脚本已禁用，网站可能禁止嵌入。'))
+        (interactive || scripts) && button(scripts ? '禁用脚本并重载' : '允许本次加载运行脚本（含重定向）', () => { take();invalidate(); setScripts(!scripts) }),
+        scripts ? '本次加载允许脚本，含重定向。' : '受限预览 · 脚本已禁用。',
+        '网页会变化。请截图打码后点「粘贴图」按 Ctrl/⌘ V 标注。'))
   }
 }

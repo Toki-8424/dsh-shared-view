@@ -46,6 +46,11 @@ export async function captureRegion(rect) {
     const roles = [ ['button,[role="button"]','按钮'], ['a,[role="link"]','链接'], ['nav,[role="navigation"]','导航'], ['aside','侧栏'], ['header','顶栏'], ['footer','底栏'], ['dialog,[role="dialog"]','弹窗'], ['main','主区域'] ]
     function describe(el) {
       if (el.closest(blocked) || el.isContentEditable) return { kind: '已遮挡', color: '#596679' }
+      if(el.closest('[data-sv-demo]')){
+        const button=el.closest('button')
+        const action=['确认','打开弹窗','关闭弹窗','更多操作','收起菜单'].find(n=>n===button?.getAttribute('aria-label'))
+        return {kind:action||'示例区域',action,color:action?'#fce4aa':'#dae4ee'}
+      }
       const plane = el.closest('[data-sv-viewer] [data-sv-stage] [data-sv-plane]')
       if (el.closest('iframe,object,embed') || plane?.querySelector(':scope > iframe')) return { kind: '网页', color: '#758196' }
       if (plane) {
@@ -63,15 +68,23 @@ export async function captureRegion(rect) {
       for (const el of document.elementsFromPoint(px, py)) {
         if (!cache.has(el)) {
           const owner = el.closest('[data-sv-ui],[data-sv-viewer]')
-          cache.set(el, owner?.hasAttribute('data-sv-ui') && !owner.hasAttribute('data-sv-viewer') ? null : describe(el))
+          cache.set(el, owner?.hasAttribute('data-sv-ui') && !owner.hasAttribute('data-sv-viewer') ? null : {...describe(el),el})
         }
         const info = cache.get(el)
         if (info) return info
       }
     }
     const focus = hit(cx, cy)
-    const webHint = '网页内容无法采集，请放入截图后重新标注'
+    const webHint = '网页内部无法采集，请先截图并打码，点「粘贴图」后按 Ctrl/⌘ V 重新标注'
     if (focus?.kind === '网页') return fail(webHint)
+    // Use only the top hit and its structural ancestors. Never inspect a
+    // sibling under a menu or infer names from arbitrary DOM text.
+    const target=focus?.el
+    const dialog=target?.closest('dialog,[role="dialog"],[role="alertdialog"]')
+    const menu=target?.closest('[role="menu"],[role="listbox"]')
+    const layer=menu?(dialog?'弹窗内菜单':'菜单'):dialog?'弹窗':'页面'
+    const control=focus?.kind==='已遮挡'?'区域':focus?.action||target?.closest('button,[role="button"]')?'按钮':target?.closest('[role="menuitem"],[role="option"]')?'菜单项':target?.closest('a,[role="link"]')?'链接':'区域'
+    const anchor=target&&new WeakRef(target)
     if (focus) label += ` · ${focus.kind}`
     // Bound layout queries on large screens. Each visible run also clips the
     // viewer, so a selection crossing the stage cannot expose its overflow.
@@ -176,7 +189,7 @@ export async function captureRegion(rect) {
     if (kinds.has('地图')) notes.push('地图局部重绘')
     if (kinds.has('网页')) notes.push(webHint)
     if ([...kinds].some(k => !['图片','地图','网页'].includes(k))) notes.push('页面脱敏重绘，仅示布局和固定控件，已隐藏正文和输入内容')
-    return { image, label, context: `视口 (${Math.round(left)}, ${Math.round(top)}) ${Math.ceil(width)}×${Math.ceil(height)} · ${notes.join('，')}` }
+    return { image, label, layer, control, name:focus?.action, anchor, context: `视口 (${Math.round(left)}, ${Math.round(top)}) ${Math.ceil(width)}×${Math.ceil(height)} · ${notes.join('，')}` }
   } catch {
     return fail('选区画面采集失败，请放入截图后重试')
   }

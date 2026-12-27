@@ -21,6 +21,19 @@
 .sv-local button{margin-block:4px;background:var(--dsw-alias-interactive-bg-hover,#8882);color:var(--sv-fg)}
 .sv-review{display:flex;min-height:28px;align-items:center;gap:6px;font-size:13px;cursor:pointer}
 .sv-foot strong{color:var(--sv-fg)}
+.sv-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:5px}
+.sv-meta :is(input,select){font:13px system-ui;width:100%;min-width:0;min-height:30px;padding:4px;border:1px solid var(--sv-edge);border-radius:7px;background:var(--dsw-alias-bg-layer-1,#141515);color:var(--sv-fg)}
+.sv-meta small,.sv-meta input:last-of-type:nth-last-child(2){grid-column:1/-1}
+.sv-room:has([data-sv-demo]) .sv-stage{min-height:242px}
+[data-sv-demo]{position:absolute;left:4%;right:4%;top:5%;font-size:13px;cursor:default;color:#ecf7f6}
+[data-sv-demo] div{display:flex;align-items:center;gap:5px}
+[data-sv-demo] b{flex:1;white-space:nowrap}
+[data-sv-demo] :is(.sv-demo-page,[role]){padding:6px 9px;border:1px solid #86b8ae88;background:#183832;border-radius:10px;box-shadow:0 4px 14px #0004}
+[data-sv-demo] [role=dialog]{display:block;margin:5px 0 0 6%;background:#24374f;border-color:#92c0fa99}
+[data-sv-demo] [role=menu]{margin:5px 0 0 12%;background:#433526;border-color:#ffc85999}
+[data-sv-demo] button{background:#ffffff16;color:#f2f8fc;padding:4px 7px;font-size:12px}
+[data-sv-demo] button[aria-label='确认']{color:#19222b;background:#ffda73}
+[data-sv-demo] button[aria-label='确认']:enabled:hover{background:#ffecb2}
 .sv-room *{box-sizing:border-box}
 .sv-room small,.sv-help{font-size:12px;color:var(--sv-sub);overflow-wrap:anywhere}
 .sv-fill{flex:1;min-width:0}

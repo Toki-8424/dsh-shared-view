@@ -1,10 +1,10 @@
 # Eva Shared View · 共享视窗
 
-[English](README.en.md) · [下载插件](https://github.com/Toki-8424/dsh-shared-view/releases/latest) · [版本记录](CHANGELOG.md)
+[English](README.en.md) · [下载插件](https://github.com/Toki-8424/dsh-shared-view/releases/latest) · [版本记录](CHANGELOG.md) · [实测记录](https://github.com/Toki-8424/dsh-shared-view/blob/main/docs/verification.md)
 
 在 DeepSeek Harness 里圈出几处想讨论的地方，逐条写下意见，最后一起发到独立侧边对话。主输入框留给原来的工作。无需安装特定皮肤。
 
-![实机地图局部。黄色是用户的框选，蓝色是 AI 的回指](https://raw.githubusercontent.com/Toki-8424/dsh-shared-view/v1.0.0/docs/map.png)
+<img src="https://raw.githubusercontent.com/Toki-8424/dsh-shared-view/v1.2.0/docs/v1.2.0.png" width="300" alt="共享视窗桌面实测">
 
 ## 安装
 
@@ -13,7 +13,7 @@
 桌面版只能通过应用管理 `desktop` 配置。以下命令仅适用于独立的 Web 配置。
 
 ```sh
-dsh plugin --profile web add https://github.com/Toki-8424/dsh-shared-view/releases/download/v1.1.0/dsh-shared-view-1.1.0.tgz
+dsh plugin --profile web add https://github.com/Toki-8424/dsh-shared-view/releases/download/v1.2.0/dsh-shared-view-1.2.0.tgz
 ```
 
 在插件管理页确认启用。若入口没有刷新，保存手头工作后重新打开 DSH。初版按 DSH 0.3.0-rc.5 与 0.4.0-rc.1 开发。第三方侧栏可能把入口收在「更多」中。
@@ -24,6 +24,18 @@ dsh plugin --profile web add https://github.com/Toki-8424/dsh-shared-view/releas
 2. 粘贴截图时，先点画面或「粘贴图」，再按 Ctrl+V 或 ⌘V。单张上限 32 MB。
 3. 框选第一处，在右侧输入说明。直接框选下一处，前一条自动暂存。按 Esc 退出框选。
 4. 检查预览后点「统一发送」。侧对话继承已有会话上下文，沿用 DSH 的模型、权限与计费。可请助手用 `shared_view` 标出建议位置。手动接管后，点击恢复共享才会继续演示。
+
+## 网页弹窗里也有一个「确认」，怎样指清楚？
+
+1. 在原网页打开弹窗与菜单，用系统截图保留当时的画面。只截需要讨论的部分，先遮住敏感文字。
+2. 点共享视窗「粘贴图」，按 Ctrl+V 或 ⌘V。先框弹窗，再框里面的按钮。标明所属层和控件名，例如「删除弹窗 → 更多操作 → 确认」。
+3. 核对选区和说明，再统一发送。关闭原网页不会改变已粘贴的截图。反过来，网页上直接画出的框不能证明框内究竟是哪一个按钮。
+
+原生模态框可能锁住外侧工具。此时先截图，关闭或退出弹窗后再粘贴。插件不会为了识别按钮而关闭网页沙箱。
+
+**不用打开网站也能试。** 在离线地图上点「图层示例」→「打开弹窗」→「更多操作」，再点「框选」。依次圈出三个「确认」，让选区中心落在按钮上。检查每条的层级、控件类型和名称。自动识别依据当前文档的结构，只使用少量内置名称，网页截图里的文字需要你自行填写。
+
+要把多条意见关联起来，请在**同一个画面状态**先框外层，再框内部控件，在子项中选择「父标注」。换图、开关示例层级之后不能跨画面选父框。删除父框会解除关联。需要单独讨论时，先处理掉新草稿，再点历史条目旁的「追问」。回复中的【01】等编号按原批次对应，未编号的文字保留在批次中。
 
 ## 隐私与限制
 

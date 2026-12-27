@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {resolveObjectURL} from 'node:buffer'
 import {createViewer} from './viewer.js'
+import {projectRow} from './core.js'
 
 function pasteFixture(read){
   const v=mount(),handlers={},target={closest:()=>null}
@@ -226,6 +227,22 @@ test('stable source identity for viewport changes and distinct AI marker styling
   v.click('确认打开')
   assert.equal(v.changes.at(-1).sourceId, 2)
 })
+test('网页加载和进入交互均清除蓝标且不重挂 iframe，旧来源不复用',()=>{
+  const v=mount();v.command('open',{url:'https://example.org'});v.click('确认打开')
+  const key=v.get('iframe').key
+  for(const change of [()=>v.get('iframe').onLoad({currentTarget:{}}),()=>v.click('操作网页')]){
+    v.command('mark',{x:.5,y:.3});assert.ok(v.get('data-sv-mark'));const id=v.changes.at(-1).sourceId
+    change();v.render();assert.equal(v.get('data-sv-mark'),undefined);assert.notEqual(v.changes.at(-1).sourceId,id);assert.equal(v.get('iframe').key,key)
+  }
+})
+test('离线示例逐级开关，按钮同名，关闭后旧蓝标不回放',()=>{
+  const v=mount();v.click('图层示例');v.click('打开弹窗');v.click('更多操作')
+  const count=()=>v.nodes().filter(n=>n.props['aria-label']==='确认').length
+  assert.equal(count(),3);assert.equal(v.get('iframe'),undefined)
+  v.command('mark');const id=v.changes.at(-1).sourceId;v.click('收起菜单');assert.equal(count(),2)
+  assert.notEqual(v.changes.at(-1).sourceId,id);assert.equal(v.get('data-sv-mark'),undefined)
+  v.click('关闭弹窗');assert.equal(count(),1);v.click('退出示例');assert.equal(count(),0)
+})
 
 test('direct address entry is inert until submit and cancels AI proposal', () => {
   const v = mount()
@@ -273,6 +290,31 @@ test('drag normalizes by the unscaled stage and zoom exactly once', () => {
   v.render()
   assert.match(v.changes.at(-1).context, /150% · 中心 40%, 60%/)
   assert.equal(v.takeovers(), 2)
+})
+test('600×600 内横图蓝标与黄框同落 y=180，缩放、拖动和侧栏变宽仍使用图片坐标',t=>{
+  let resize,disconnected=false
+  globalThis.ResizeObserver=class {constructor(cb){resize=cb}observe(){}disconnect(){disconnected=true}}
+  t.after(()=>{delete globalThis.ResizeObserver})
+  const v=mount(),bounds={width:600,height:600},stage={getBoundingClientRect:()=>bounds}
+  v.command('open',{url:'https://example.org/test.png'});v.click('确认打开');v.command('mark',{x:.25,y:.1,w:.1,h:.1})
+  assert.equal(v.get('data-sv-mark').style.visibility,'hidden')
+  v.get('img').onLoad({currentTarget:{naturalWidth:1200,naturalHeight:600,parentElement:{parentElement:stage}}});v.render()
+  const plane=()=>v.get('data-sv-plane').style
+  function check(expected){
+    const p=plane(),blue=v.get('data-sv-mark').style
+    const [,tx,ty,k]=p.transform.match(/translate\(([-.\d]+)%, ([-.\d]+)%\) scale\(([.\d]+)\)/).map(Number)
+    const transformed={x:p.left+p.width*tx/100,y:p.top+p.height*ty/100,width:p.width*k,height:p.height*k}
+    const row={source:'共享视窗',sourceId:1,pixels:{width:1200,height:600},ratio:{x:.25,y:.1,w:.1,h:.1}}
+    const yellow=projectRow(row,transformed,1).rect
+    assert.equal(blue.visibility,'visible');assert.equal(transformed.y+parseFloat(blue.top)*transformed.height/100,expected)
+    assert.equal(yellow.y,expected);assert.equal(yellow.x,transformed.x+parseFloat(blue.left)*transformed.width/100)
+  }
+  check(180);v.command('zoom',{scale:2,x:.25,y:.1});check(300)
+  const p=v.get('data-sv-plane'),currentTarget={parentElement:stage,setPointerCapture(){}}
+  p.onPointerDown({button:0,pointerId:1,clientX:100,clientY:100,currentTarget});p.onPointerMove({pointerId:1,clientX:100,clientY:40});p.onLostPointerCapture();v.render()
+  assert.equal(v.changes.at(-1).y,.2);check(240)
+  bounds.width=1200;resize();v.render();check(180)
+  v.click('离线地图');assert.ok(disconnected);assert.equal(plane().height,undefined);v.unmount()
 })
 
 test('local raster only, safe label and object URL cleanup on change and unmount', () => {

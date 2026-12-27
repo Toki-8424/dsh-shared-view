@@ -18,9 +18,33 @@ export function attachmentPreview(h,ref,image){
       h('div',{className:'sv-original',tabIndex:0,'aria-label':'原尺寸附图，可滚动查看'},h('img',{src:image,alt:'将发送的完整选区'}))))
 }
 
-export function sourceWarning({rows,question,view}){
+export function sourceWarning({rows,question,view,reference}){
+  if(reference)return ''
   const website=rows.some(r=>r.source==='共享视窗'&&r.label!=='本机图片'&&r.label!=='离线示意地图')
   return website||(question&&/^https?:/.test(view.context))?' · 即使无图也可能发送域名和端口':''
+}
+
+export function badgePosition(r,bounds){
+  if(bounds&&(r.x>=bounds.right||r.y>=bounds.bottom||
+    (r.w?r.x+r.w<=bounds.left:r.x<bounds.left)||(r.h?r.y+r.h<=bounds.top:r.y<bounds.top)))return null
+  if(!bounds||(r.w>=70&&r.h>=36))return {x:r.x+12,y:Math.max(14,r.y)}
+  const clamp=(v,min,max)=>Math.max(min,Math.min(v,max))
+  const {left,right,top,bottom}=bounds
+  const y=clamp(r.y+r.h/2,top+13,bottom-13)
+  if(r.x-28>=left&&r.x<=right)return {x:r.x-15,y}
+  if(r.x+r.w+28<=right&&r.x+r.w>=left)return {x:r.x+r.w+15,y}
+  const x=clamp(r.x+r.w/2,left+13,right-13)
+  return {x,y:clamp(r.y-28>=top?r.y-15:r.y+r.h+15,top+13,bottom-13)}
+}
+
+export function replyParts(batch,split){
+  const replies=batch.rows.map(()=>[]),other=[]
+  for(const text of split(batch.text)){
+    const number=Number(text.match(/^\s*(?:\*\*)?【(\d+)】/)?.[1])
+    if(number>=1&&number<=replies.length)replies[number-1].push(text)
+    else other.push(text)
+  }
+  return {replies,other}
 }
 
 export function client(React,ctx,css,createRoom,region,splitReply,createViewer,captureRegion,createDialog,createVoice) {
@@ -102,7 +126,31 @@ export function client(React,ctx,css,createRoom,region,splitReply,createViewer,c
     const tool=name=>button(name,()=>room.patch({tool:name,marking:true}),icon(name),{'aria-pressed':s.marking&&s.tool===name,key:name,disabled:locked})
     const attached=s.rows.filter(r=>r.image).length
     const warning=sourceWarning(s)
+    const oldCount=s.rows.filter(r=>historical(r,s.view)).length
     const missing=s.rows.filter(r=>!r.loading&&!r.image).length
+    function metadata(r){
+      if(r.loading)return null
+      const choices=parentsFor(s.rows,r)
+      const pick=(label,key,options)=>h('select',{'aria-label':label,title:label,value:r[key],disabled:locked,onChange:e=>room.update(r.id,{[key]:e.target.value})},...options.map(x=>h('option',{key:x,value:x},x)))
+      return h('div',{className:'sv-meta'},
+        pick('所在层级','layer',['手选层级','页面','弹窗','菜单','弹窗内菜单','子菜单','提示层']),
+        pick('控件类型','control',['区域','按钮','链接','菜单项','输入框','图片','文字','图标','开关']),
+        h('input',{'aria-label':'控件名称',placeholder:'控件名（可选）',maxLength:80,value:r.name,disabled:locked,onChange:e=>room.update(r.id,{name:e.target.value})}),
+        (choices.length>0||!!r.parentId)&&h('select',{'aria-label':'父标注',value:r.parentId||'',disabled:locked,onChange:e=>room.update(r.id,{parentId:Number(e.target.value)||null})},
+          h('option',{value:''},'无父标注'),...s.rows.filter(p=>choices.includes(p)||p.id===r.parentId).map(p=>h('option',{key:p.id,value:p.id},`父框 ${no(s.rows.indexOf(p))} · ${p.name||p.layer}`))),
+        h('small',null,r.layer==='手选层级'?'未识别内部层级，请手选层级和控件类型。':rowPath(s.rows,r),r.pixels&&` · 原图 ${Math.round(r.pixels.x)}, ${Math.round(r.pixels.y)} · ${Math.round(r.pixels.w)}×${Math.round(r.pixels.h)} px`),
+        h('small',null,'父框须在同一画面先画好，并完整包含本条。'))
+    }
+    function thread(batch){
+      const {replies,other}=replyParts(batch,splitReply)
+      const answer=(txt,i)=>h('p',{key:i},h('b',null,'Eva · '),txt)
+      return h('div',{key:batch.id,className:'sv-thread'},h('small',null,`第 ${batch.batch} 批`,batch.reference&&` · 追问第 ${batch.reference.batch} 批【${batch.reference.number}】`),
+        ...batch.rows.map((r,i)=>h('div',{key:i},
+          h('div',{className:'sv-line'},h('em',null,no(i)),h('b',{className:'sv-fill'},r.path),
+            button(`追问第 ${batch.batch} 批第 ${no(i)} 条`,()=>{room.patch({reference:{batch:batch.batch,number:no(i),path:r.path}});follow.current?.focus()},'追问',{disabled:!!(hold||s.busy||s.rows.length)})),
+          h('small',null,r.historical&&'历史位置 · ',r.label,' · ',r.note||'查看位置'),...replies[i].map(answer))),
+        batch.question&&h('p',null,batch.question),...other.map(answer),!batch.done&&h('small',null,s.uncertain?' 待核实':' 等待侧边回复…'))
+    }
     return h('section',{className:'sv-room','data-sv-ui':'',ref:root,tabIndex:0,'aria-label':t('title'),onKeyDown:e=>panelShortcut(e,room,tab.visible),
       onPointerDownCapture:e=>{
         if(e.button!==0||!tab.visible||e.target.closest('button,a,input,textarea,select,iframe,label,dialog,[contenteditable],[role="textbox"]'))return
@@ -119,23 +167,23 @@ export function client(React,ctx,css,createRoom,region,splitReply,createViewer,c
         button('撤销最后一条',()=>room.undo(),icon('撤销'),{disabled:hold||!s.rows.length||s.rows.at(-1).loading,title:'撤销标注 · Ctrl/⌘ Z'}),
         button('重做标注',()=>room.redo(),icon('重做'),{disabled:hold||!s.redo.length,title:'重做标注 · Ctrl/⌘ Shift Z'})),
       h('div',{className:'sv-list',ref:list},
-        ...s.history.map(batch=>h('div',{key:batch.id,className:'sv-thread'},
-          ...batch.rows.map((r,i)=>h('div',{key:i},h('em',null,no(i)),' ',r.label,' · ',r.note||'查看位置')),
-          batch.question&&h('p',null,batch.question),h('b',null,'Eva'),
-          ...splitReply(batch.text).map((txt,i)=>h('p',{key:i},txt)),!batch.done&&h('small',null,s.uncertain?' 待核实':' 等待侧边回复…'))),
+        ...s.history.map(thread),
         !s.rows.length&&!s.history.length&&h('div',{className:'sv-help'},s.marking?'单击定位或拖动标注。按 Esc 退出，草稿保留。':'拖入图片或点画面后按 Ctrl/⌘ V。选框、箭头或画笔开始标注。',
+          h('div',null,'系统窗口或原生弹窗无法框选？请截图打码后粘贴，再指定层级。'),
           ctx.sidebarRightTabs.guide().some(entry=>entry.providerId?.startsWith('dsh-better-sidebar:'))&&h('div',{className:'sv-guide-tip'},'入口在「更多」里？在开始页打开「更多 → 调整顺序」，将最大行数调至 7。')),
         ...s.rows.map((r,i)=>h('article',{key:r.id,'data-active':s.selected===r.id},
-          h('div',{className:'sv-line'},h('em',null,no(i)),h('b',{className:'sv-label'},r.label),
-            s.selected!==r.id&&h('span',{className:'sv-fill sv-clip'},r.note||'未填写说明'),
+          h('div',{className:'sv-line'},h('em',null,no(i)),historical(r,s.view)&&h('strong',null,'历史位置'),h('b',{className:'sv-label'},r.label),
+            s.selected!==r.id&&h('span',{className:'sv-fill sv-clip',title:rowPath(s.rows,r)},rowPath(s.rows,r),r.note&&` · ${r.note}`),
             s.selected===r.id?h('small',{className:'sv-fill'},'编辑中'):button('编辑 '+no(i),()=>room.select(r.id),icon('画笔'),{disabled:hold}),
             button('删除 '+no(i),()=>room.remove(r.id),icon('删除'),{disabled:hold})),
           s.selected===r.id&&h(React.Fragment,null,
+            metadata(r),
             h('textarea',{ref:editor,'data-sv-message':'',value:r.note,rows:2,placeholder:'说说这里想怎么改…',disabled:locked,'aria-label':'标注说明',onChange:e=>room.update(r.id,{note:e.target.value})}),
             h('div',{className:'sv-line'},r.image&&tab.visible&&attachmentPreview(h,preview,r.image),
               h('small',{className:'sv-fill'},r.loading?'正在准备画面…':r.context),r.image&&button('移除附图',()=>room.update(r.id,{image:null,context:'已移除附图，仍发送位置、说明和来源标签'}),'移除图',{disabled:locked,title:'只移除图片，来源标签可能含域名和端口'})),
             h('div',{className:'sv-line'},mic(r.id,editor),h('span',{className:'sv-fill'}),button('保存并继续标注',()=>{room.select(null);room.patch({marking:true})},undefined,{className:'sv-save',disabled:hold}))))),
         (!selection||!!s.question)&&h('div',{className:'sv-line'},selection&&h('small',null,'随附追问'),h('textarea',{ref:follow,'data-sv-message':'',rows:2,placeholder:'在共享视窗追问…',value:s.question,'aria-label':'侧边追问',disabled:locked,onChange:e=>room.patch({question:e.target.value,review:s.review&&!!e.target.value})}),!selection&&mic(null,follow))),
+      s.reference&&h('div',{className:'sv-line'},h('small',{className:'sv-fill'},`追问第 ${s.reference.batch} 批【${s.reference.number}】${s.reference.path} · 不附当前视图`),button('取消关联',()=>room.patch({reference:null}),undefined,{disabled:locked})),
       h('details',{className:'sv-local'},h('summary',null,'本机草稿与快捷键'),
         h('small',null,'手动保存仅将本会话说明和追问明文存到本机，覆盖旧副本。图片、位置不保存。发送后副本仍在，请及时清除。恢复到空白追问后请核对。'),
         h('div',{className:'sv-line'},button('保存文字',()=>room.localDraft('save'),undefined,{disabled:hold}),button('恢复文字',()=>{room.localDraft('restore');follow.current?.focus()},undefined,{disabled:hold}),button('清除副本',()=>room.localDraft('clear'),undefined,{disabled:hold})),
@@ -144,7 +192,7 @@ export function client(React,ctx,css,createRoom,region,splitReply,createViewer,c
       pasteHint&&h('small',{role:'status'},'按 Ctrl+V 或 ⌘V 粘贴图片'),
       s.status&&h('small',{role:'status',className:'sv-status'},s.status),
       h('div',{className:'sv-line sv-foot'},h('small',{className:'sv-fill'},'侧聊继承主会话上下文',attached>0&&h('strong',null,` · 附图 ${attached} 张，原图文字未打码`),missing>0&&` · ${missing} 条无图`,!!s.rows.length&&!!s.question&&' · 含追问',
-        warning&&h('strong',null,warning)),
+        oldCount>0&&h('strong',null,` · ${oldCount} 条历史位置，按原画面发送`),warning&&h('strong',null,warning)),
         button('统一发送',()=>room.send(),[icon('发送'),s.sending?'提交中…':s.busy?'等待回执…':s.rows.length?`统一发送 (${s.rows.length})`:'发送追问'],
           {className:'sv-send',title:'发送到侧聊 · Ctrl/⌘ Enter',disabled:!!(locked||s.review===true||s.busy||s.recording||s.rows.some(r=>r.loading)||(!s.rows.length&&!s.question.trim()))})))
   }
@@ -162,7 +210,20 @@ export function client(React,ctx,css,createRoom,region,splitReply,createViewer,c
       window.addEventListener('resize',stale);window.addEventListener('scroll',stale,true)
       return ()=>{window.removeEventListener('resize',stale);window.removeEventListener('scroll',stale,true);stale();room.stop();room.patch({marking:false})}
     },[room])
-    return s.marking&&s.visible&&!s.sending&&!s.uncertain?h(Drawing,{room,s}):null
+    const drawing=s.marking&&s.visible&&!s.sending&&!s.uncertain
+    const watchPage=s.visible&&s.rows.some(r=>r.anchor&&!r.stale)
+    useLayoutEffect(()=>{
+      if(!watchPage)return
+      const check=()=>{if(!room.panel?.querySelector('dialog[open]'))room.checkAnchors()}
+      let frame=null
+      const observer=new MutationObserver(()=>{
+        if(frame===null)frame=requestAnimationFrame(()=>{frame=null;check()})
+      })
+      check()
+      observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden','aria-hidden','class','style']})
+      return ()=>{observer.disconnect();if(frame!==null)cancelAnimationFrame(frame)}
+    },[room,watchPage])
+    return drawing?h(Drawing,{room,s}):null
   }
   function Drawing({room,s}){
     const [areas,setAreas]=useState(null),[drag,setDrag]=useState(null),path=useRef(null)
@@ -177,6 +238,7 @@ export function client(React,ctx,css,createRoom,region,splitReply,createViewer,c
       window.addEventListener('scroll',measure,true)
       return ()=>{obs.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('keydown',key,true);window.removeEventListener('scroll',measure,true)}
     },[room,s.selected,s.view])
+    useLayoutEffect(()=>{path.current=null;setDrag(null)},[s.view.sourceId])
     if(!areas?.panel)return null
     const point=e=>({x:Math.round(e.clientX),y:Math.round(e.clientY)})
     const down=e=>{
@@ -198,17 +260,21 @@ export function client(React,ctx,css,createRoom,region,splitReply,createViewer,c
       move(e);const ps=path.current;path.current=null;setDrag(null)
       const rect=box(ps),p=ps[0],stage=areas.stage
       const inside=stage&&p.x>=stage.left&&p.y>=stage.top&&p.x<=stage.right&&p.y<=stage.bottom
-      const plane=inside&&room.panel?.querySelector('[data-sv-plane]')?.getBoundingClientRect()
-      const fraction=(n,d)=>Math.min(1,Math.max(0,Math.round(10000*n/d)/10000))
-      const ratio=plane?.width&&plane.height?{x:fraction(rect.x-plane.x,plane.width),y:fraction(rect.y-plane.y,plane.height),w:fraction(rect.w,plane.width),h:fraction(rect.h,plane.height)}:undefined
-      room.add(rect,{width:innerWidth,height:innerHeight},inside?'共享视窗':'DSH 页面',s.tool!=='框选'&&rect.w?ps:undefined,ratio)
+      const plane=inside&&room.panel?.querySelector('[data-sv-plane]')
+      const img=plane&&plane.querySelector(':scope > img')
+      const size=img?{width:img.naturalWidth,height:img.naturalHeight}:undefined
+      const loc=inside?imageLocation(rect,plane?.getBoundingClientRect(),stage,size):null
+      if(inside&&!loc)return room.patch({status:'请在画面可见范围内重新标注，避开图片留白和边缘'})
+      room.add(rect,{width:innerWidth,height:innerHeight},inside?'共享视窗':'DSH 页面',s.tool!=='框选'&&rect.w?ps:undefined,loc?.ratio,loc?.pixels)
     }
     const hole=r=>r?`M${r.left} ${r.top}h${r.width}v${r.height}h${-r.width}Z`:''
-    const shape=({rect:r,tool,points},i)=>{
+    const shape=({rect:r,tool,points,ratio},i)=>{
       const x=r.x,y=r.y
+      const badge=badgePosition(r,ratio?areas.stage:{left:0,top:0,right:innerWidth,bottom:innerHeight})
+      if(!badge)return null
       return h('g',{key:i,style:{pointerEvents:'none'}},points?h('polyline',{points:points.map(p=>`${p.x},${p.y}`).join(' '),fill:'none',stroke:'currentColor',strokeWidth:2.5,markerEnd:tool==='箭头'?'url(#sv-arr)':undefined}):
         r.w?h('rect',{x,y,width:r.w,height:r.h,rx:8,stroke:'currentColor',strokeWidth:2,fill:'currentColor',fillOpacity:.06}):h('circle',{cx:x,cy:y,r:6,fill:'currentColor'}),
-        h('circle',{cx:x+12,cy:Math.max(14,y),r:12,fill:'currentColor'}),h('text',{x:x+12,y:Math.max(14,y)+4,textAnchor:'middle',fill:'#161616',fontSize:11,fontWeight:700},no(i)))
+        h('circle',{cx:badge.x,cy:badge.y,r:12,fill:'currentColor'}),h('text',{x:badge.x,y:badge.y+4,textAnchor:'middle',fill:'#161616',fontSize:11,fontWeight:700},no(i)))
     }
     return h('svg',{className:'sv-cover','data-sv-ui':'','aria-hidden':true},
       h('defs',null,h('marker',{id:'sv-arr',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:6,markerHeight:6,orient:'auto'},h('path',{d:'M0 0L10 5L0 10Z',fill:'currentColor'}))),
@@ -217,7 +283,7 @@ export function client(React,ctx,css,createRoom,region,splitReply,createViewer,c
       ...s.rows.map((row,i)=>{
         const projected=projectRow(row,areas.plane,s.view.sourceId)
         return projected&&(row.ratio?h('g',{key:i,clipPath:'url(#sv-clip-stage)'},shape(projected,i)):shape(projected,i))
-      }),drag&&shape({rect:box(drag),points:s.tool==='框选'?null:drag,tool:s.tool},s.rows.length))
+      }),drag&&shape({rect:box(drag),points:s.tool==='框选'?null:drag,tool:s.tool,ratio:areas.stage&&drag[0].x>=areas.stage.left&&drag[0].x<=areas.stage.right&&drag[0].y>=areas.stage.top&&drag[0].y<=areas.stage.bottom},s.rows.length))
   }
   ctx.effect(()=>ctx.sidebarRightTabs.register({id,kind,title:()=>t('title'),keepMounted:true,guide:[{id:'shared',order:19,title:()=>t('title'),description:()=>t('description'),icon:Eye}]}))
   const register=(name,component,extra)=>slots.inject(name,()=>slots.register({name,...extra},component))

@@ -39,6 +39,16 @@ test('rejects invalid or empty rectangles before probing the page',async t=>{
   }
   assert.equal(hits.length,0)
 })
+test('同文档顶层菜单按钮只取结构与白名单，忽略底层同名按钮',async t=>{
+  const {el,stack}=fixture(t);window.__DSH_BOOT__={}
+  const top={getBoundingClientRect:el.getBoundingClientRect,
+    closest:s=>s.startsWith('dialog,')||s.startsWith('[role="menu"]')||s.startsWith('button,')?top:null,
+    getAttribute:key=>key==='aria-label'?'确认':null}
+  stack.unshift(top);el.closest=()=>{throw Error('read background')}
+  const shot=await captureRegion(rect);assert.equal(shot.layer,'弹窗内菜单');assert.equal(shot.control,'按钮');assert.equal(shot.name,'确认')
+  top.closest=s=>s.includes('contenteditable')?top:null;top.getAttribute=()=>{throw Error('private')}
+  const masked=await captureRegion(rect);assert.equal(masked.name,undefined);assert.match(masked.label,/已遮挡/)
+})
 test('one CSS pixel and partial viewport intersections stay bounded',async t=>{
   const {hits,canvas}=fixture(t)
   const result=await captureRegion({x:799,y:-5,w:45,h:35})
