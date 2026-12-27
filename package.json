@@ -1,0 +1,15 @@
+{
+  "name": "dsh-shared-view",
+  "version": "1.0.0",
+  "description": "View and annotate images and web pages in DeepSeek Harness and discuss selections in a side conversation.",
+  "license": "MIT",
+  "repository": {"type":"git","url":"git+https://github.com/Toki-8424/dsh-shared-view.git"},
+  "type": "module",
+  "engines": {"dsh":"^0.3.0-rc.5 || ^0.4.0-rc.1"},
+  "exports": {".":"./index.js","./client":"./client.js","./locale/*.json":"./locale/*.json","./icon":"./icon.svg"},
+  "files": ["index.js","commands.js","client.js","icon.svg","cordis.patch.yml","locale/*.json","README.md","README.en.md","CHANGELOG.md","LICENSE"],
+  "dsh": {
+    "bundle": {"patch":"./cordis.patch.yml"},
+    "client": {"platform":"web","immediately":true,"inject":["@deepseek-ai/dsh-client-ui-sidebar-right","@deepseek-ai/dsh-client-ui-conversation"]}
+  }
+}

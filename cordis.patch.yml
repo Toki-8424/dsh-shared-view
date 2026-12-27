@@ -1,0 +1,4 @@
+- insert:
+    - id: eva-shared-view
+      name: 'dsh-shared-view'
+      config: {}

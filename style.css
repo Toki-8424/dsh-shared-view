@@ -1,0 +1,39 @@
+.sv-room,.sv-trigger,.sv-card,.sv-cover{--sv-gold:#ffce41;--sv-edge:var(--dsw-alias-border-l2,#474747);--sv-sub:var(--dsw-alias-label-secondary,#a8aaab);--sv-fg:var(--dsw-alias-label-primary,#ededed);--sv-warm:color-mix(in srgb,var(--sv-gold) 70%,var(--sv-fg));--sv-tint:color-mix(in srgb,var(--sv-gold) 11%,transparent);color:var(--sv-fg);box-sizing:border-box}
+.sv-cover{position:fixed;inset:0;z-index:2147480000;width:100vw;height:100vh;pointer-events:none;color:var(--sv-gold);user-select:none;overflow:hidden}
+.sv-card,.sv-room button,.sv-trigger{font:inherit;cursor:pointer;border:1px solid transparent;background:transparent;color:inherit;border-radius:8px;padding:6px 8px;white-space:nowrap;flex:none;line-height:1.35;-webkit-app-region:no-drag}
+.sv-trigger{font-size:13px;margin-inline:3px}
+.sv-card{display:flex;align-items:center;gap:16px;padding:14px 18px;text-align:left;border-radius:12px;border-color:#9eb23b9c;background:#a4bc3912;width:100%;min-width:0}
+.sv-card small{display:block;color:var(--sv-sub);margin-top:5px;overflow:hidden;text-overflow:ellipsis}
+.sv-room button:enabled:hover,.sv-card:hover,.sv-trigger:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff1c)}
+.sv-room button:disabled{opacity:.46;cursor:default}
+.sv-room button:focus-visible,.sv-trigger:focus-visible,.sv-card:focus-visible{outline:2px solid var(--sv-gold);outline-offset:-2px}
+.sv-trigger[aria-pressed=true],.sv-room button[aria-pressed=true]{background:var(--sv-tint);border-color:color-mix(in srgb,var(--sv-gold) 40%,transparent);color:var(--sv-warm)}
+.sv-room{display:flex;flex-direction:column;gap:9px;width:100%;height:100%;padding:10px 14px 14px;min-width:0;overflow:auto;font:14px/1.45 system-ui,sans-serif;container-type:inline-size}
+.sv-room *{box-sizing:border-box}
+.sv-room small,.sv-help{font-size:12px;color:var(--sv-sub);overflow-wrap:anywhere}
+.sv-fill{flex:1;min-width:0}
+.sv-line{display:flex;align-items:center;gap:7px;min-width:0;flex:none}
+.sv-stage{height:42%;min-height:162px;flex-shrink:1}
+.sv-tools{border-bottom:1px solid var(--sv-edge);padding-block:3px 8px}
+.sv-tools button{font-size:18px;padding:2px 7px;min-width:30px}
+.sv-list{overflow:auto;flex:1;min-height:170px;overscroll-behavior:contain;scrollbar-width:thin}
+.sv-room article,.sv-thread{padding:9px 8px;border-bottom:1px solid var(--sv-edge)}
+.sv-room article[data-active=true]{padding:10px;border-radius:13px;border:1px solid color-mix(in srgb,var(--sv-gold) 62%,transparent);background:color-mix(in srgb,var(--sv-gold) 6%,var(--dsw-alias-bg-layer-1,#141515))}
+.sv-room em{display:inline-grid;place-items:center;flex:none;min-width:24px;height:24px;font:600 12px system-ui;color:var(--sv-warm);background:var(--sv-tint);border-radius:7px}
+.sv-room article[data-active=true] em{border-radius:50%;color:#1f1b0b;background:var(--sv-gold)}
+.sv-room textarea{display:block;border:0;outline:none;width:100%;min-width:0;margin:6px 0;resize:vertical;color:inherit;background:transparent;font:inherit;padding:8px 4px;border-bottom:1px solid var(--sv-edge)}
+.sv-room textarea:focus{border-bottom-color:var(--sv-warm)}
+.sv-room .sv-save{font-size:13px;background:var(--dsw-alias-interactive-bg-hover,#8882);border-color:var(--sv-edge)}
+.sv-label,.sv-clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-label{max-width:34%;color:var(--sv-sub);font-size:13px}
+.sv-shot{display:block;max-width:30%;height:44px;object-fit:contain}
+.sv-shot:hover{height:auto;max-height:155px;max-width:65%}
+.sv-thread{white-space:pre-wrap;overflow-wrap:anywhere}
+.sv-thread p{margin:5px 0 10px}
+.sv-help{padding:16px 4px}
+.sv-guide-tip{display:none}
+@container (max-width:491px){.sv-guide-tip{display:block;margin-top:6px}}
+.sv-status{max-height:65px;overflow:auto}
+.sv-room .sv-send,.sv-room .sv-send:enabled:hover{padding:11px 16px;border-radius:12px;background:var(--sv-gold);color:#191705;font-weight:700;font-size:15px}
+.sv-room .sv-send:enabled:hover{filter:brightness(1.07)}
+@container (max-width:380px){.sv-tools,.sv-line{gap:3px}.sv-tools button{padding:3px;min-width:25px}.sv-room article{padding:6px}.sv-room .sv-send{font-size:13px;padding:10px}.sv-room article .sv-line:last-child{flex-wrap:wrap}.sv-label{max-width:29%}}

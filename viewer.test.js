@@ -1,0 +1,311 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {resolveObjectURL} from 'node:buffer'
+import {createViewer} from './viewer.js'
+
+function pasteFixture(read){
+  const v=mount(),handlers={},target={closest:()=>null}
+  const doc={activeElement:target,hasFocus:()=>true,defaultView:{navigator:{platform:'MacIntel',clipboard:{read}}}}
+  const panel={ownerDocument:doc,isConnected:true,getClientRects:()=>[{}],contains:node=>node===target,
+    addEventListener:(key,fn)=>handlers[key]=fn,removeEventListener:key=>delete handlers[key]}
+  v.render({panelRef:{current:panel},visible:true})
+  const paste=(files=[],items=[])=>{
+    let handled=false
+    handlers.paste?.({target,isTrusted:true,clipboardData:{files,items},preventDefault(){handled=true},stopPropagation(){}})
+    v.render();return handled
+  }
+  const key=async(overrides={})=>{
+    await handlers.keydown?.({target,isTrusted:true,key:'v',ctrlKey:true,preventDefault(){},stopPropagation(){},...overrides});v.render()
+  }
+  return {v,target,doc,handlers,panel,paste,key}
+}
+const picture=()=>new Blob(['test'],{type:'image/png'})
+test('粘贴纯图片和多文件，复用本机图片且换图与卸载释放 URL',()=>{
+  const {v,paste}=pasteFixture()
+  assert.equal(v.get('data-sv-stage').tabIndex,0)
+  assert.ok(paste([picture()]))
+  const url=v.get('img').src;assert.ok(resolveObjectURL(url))
+  assert.ok(paste([new Blob(['text'],{type:'text/plain'}),picture(),picture()]))
+  assert.equal(resolveObjectURL(url),undefined);assert.equal(v.takeovers(),2)
+  const next=v.get('img').src;v.unmount();assert.equal(resolveObjectURL(next),undefined)
+})
+test('纯文字原样传递，图文混合只提取一张图片，超限不替换',()=>{
+  const {v,paste}=pasteFixture()
+  const text={kind:'string',type:'text/plain',getAsString(){assert.fail('不可读文字')}}
+  assert.equal(paste([],[text]),false)
+  assert.equal(paste([],[text,{kind:'file',type:'image/png',getAsFile:picture}]),true)
+  const url=v.get('img').src
+  paste([{type:'image/png',size:32*1024*1024+1}]);assert.equal(v.get('img').src,url)
+  assert.ok(v.nodes().some(n=>n.props.role==='alert'));v.unmount()
+})
+test('隐藏面板、编辑区和主聊天不取剪贴板',async()=>{
+  let reads=0
+  const {v,handlers,paste,key,doc,target}=pasteFixture(()=>reads++)
+  target.closest=()=>({});assert.equal(paste([picture()]),false);await key()
+  target.closest=()=>null;doc.activeElement={};assert.equal(paste([picture()]),false);await key()
+  doc.activeElement=target;doc.hidden=true;await key();assert.equal(paste([picture()]),false)
+  v.render({visible:false});assert.deepEqual(Object.keys(handlers),[]);assert.equal(reads,0);v.unmount()
+})
+test('仅 Mac 明确 Ctrl+V 触发 read，Cmd+V 依赖原生粘贴，权限拒绝提示',async()=>{
+  let reads=0
+  const {v,key,doc}=pasteFixture(async()=>{reads++;throw Error('denied')})
+  await key({metaKey:true,ctrlKey:false});await key({isTrusted:false});await key({repeat:true});await key({shiftKey:true})
+  doc.defaultView.navigator.platform='Linux';await key();assert.equal(reads,0)
+  doc.defaultView.navigator.platform='MacIntel';await key();assert.equal(reads,1)
+  assert.ok(v.nodes().some(n=>n.props.role==='alert'));v.unmount()
+})
+test('异步 Ctrl+V 读取前后遇到原生 paste 均只导入一次',async()=>{
+  const items=[{types:['text/plain','image/png'],getType:async t=>{assert.equal(t,'image/png');return picture()}}]
+  const {v,key,paste,handlers}=pasteFixture(async()=>items)
+  const first=key();paste([picture()]);await first;assert.equal(v.takeovers(),1)
+  await key();paste([picture()]);assert.equal(v.takeovers(),2)
+  handlers.keyup({key:'v'});paste([picture()]);assert.equal(v.takeovers(),3);v.unmount()
+})
+test('剪贴板读取期间失焦再返回、关闭面板，均丢弃迟到结果',async()=>{
+  const {v,key,handlers}=pasteFixture(async()=>[{types:['image/png'],getType:picture}])
+  const first=key();handlers.focusout();await first
+  const second=key();v.render({visible:false});await second
+  assert.equal(v.takeovers(),0);v.unmount()
+})
+test('Mac 释放按键后才取得图片，下一次菜单粘贴仍生效',async()=>{
+  const {v,key,handlers,paste}=pasteFixture(async()=>[{types:['image/png'],getType:picture}])
+  const first=key();handlers.keyup({key:'v'});await first;paste([picture()])
+  assert.equal(v.takeovers(),2);v.unmount()
+})
+
+// Offline harness for the Viewer hook and element contract. No browser or network.
+function mount() {
+  const slots = [], effects = [], changes = []
+  let cursor, dirty, root, takeovers = 0, sequence = 0
+  const Viewer = createViewer({
+    createElement: (tag, props, ...children) => ({tag, props: props || {}, children}),
+    useState(initial) {
+      const slot = slots[cursor++] ??= {value: initial}
+      return [slot.value, next => {
+        const value = typeof next === 'function' ? next(slot.value) : next
+        if (!Object.is(value, slot.value)) dirty = true
+        slot.value = value
+      }]
+    },
+    useRef(current) { return slots[cursor++] ??= {current} },
+    useEffect(run, deps) {
+      const slot = slots[cursor++] ??= {}
+      if (!slot.deps || deps.some((v, i) => !Object.is(slot.deps[i], v))) {
+        slot.deps = deps
+        effects.push(() => { slot.cleanup?.(); slot.cleanup = run() })
+      }
+    }
+  })
+  const props = {onChange: change => changes.push(change), onTakeover: () => takeovers++}
+  function render(update) {
+    Object.assign(props, update)
+    let limit = 12
+    do {
+      assert.ok(--limit, 'render should settle')
+      cursor = 0
+      dirty = false
+      root = Viewer(props)
+      for (const effect of effects.splice(0)) effect()
+    } while (dirty)
+  }
+  function nodes(node = root) {
+    return [node, ...node.children.filter(child => child?.tag).flatMap(nodes)]
+  }
+  const get = name => nodes().find(({tag, props}) => tag === name || name in props || props['aria-label'] === name || props.type === name)?.props
+  function click(name) { get(name).onClick(); render() }
+  function command(action, data = {}) { render({command: {id: String(++sequence), action, ...data}}) }
+  render()
+  return {render, get, click, command, changes, nodes, takeovers: () => takeovers, unmount: () => slots.forEach(s => s.cleanup?.())}
+}
+
+test('offline map, no implicit navigation, explicit external consent and safe context', () => {
+  const v = mount()
+  assert.ok(v.get('data-sv-viewer') && v.get('data-sv-stage') && v.get('离线示意地图'))
+  const url = 'https://example.org/private?token=secret#frag'
+  v.command('open', {url})
+  assert.ok(v.get('确认打开'))
+  assert.ok(!v.nodes().some(n => n.props.src || n.props.href))
+  v.click('取消')
+  assert.equal(v.get('iframe'), undefined)
+  v.command('open', {url})
+  v.click('确认打开')
+  const frame = v.get('iframe')
+  assert.equal(frame.src, url)
+  assert.equal(frame.sandbox, '')
+  assert.equal(frame.referrerPolicy, 'no-referrer')
+  assert.equal(frame.style.pointerEvents, 'none')
+  assert.equal(v.changes.at(-1).label, 'example.org')
+  assert.doesNotMatch(JSON.stringify(v.changes), /private|secret|frag/)
+  v.click('操作网页')
+  assert.equal(v.get('iframe').style.pointerEvents, 'auto')
+  assert.equal(v.takeovers(), 2)
+  v.click('离线地图')
+  assert.equal(v.get('iframe'), undefined)
+})
+
+test('invalid external proposals replace pending approval and never produce a frame', () => {
+  const v = mount()
+  for (const url of ['javascript:alert(1)', 'data:text/html,x', 'file:///tmp/a', 'https://a:b@host/', 'http://example.org', 'https://a\\@b/', 'https://bad host', 42]) {
+    v.command('open', {url: 'https://example.org'})
+    v.command('open', {url})
+    assert.equal(v.get('确认打开'), undefined)
+    assert.equal(v.get('iframe'), undefined)
+  }
+})
+
+test('only an explicit click grants scripts, isolated to the approved load', () => {
+  const v = mount()
+  v.command('open', {url: 'https://example.org/a'})
+  v.click('确认打开')
+  assert.equal(v.get('允许本站运行脚本'), undefined)
+  const original = v.get('iframe')
+  v.click('操作网页')
+  assert.equal(v.get('iframe').sandbox, '')
+  v.click('允许本站运行脚本')
+  const enabled = v.get('iframe')
+  assert.notEqual(enabled.key, original.key)
+  assert.equal(enabled.sandbox, 'allow-scripts')
+  assert.equal(enabled.referrerPolicy, 'no-referrer')
+  const attrs = new Map([['sandbox', enabled.sandbox]])
+  const currentTarget = {getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value)}
+  enabled.onLoad({currentTarget})
+  assert.equal(attrs.get('sandbox'), '')
+  v.click('禁用脚本并重载')
+  assert.equal(v.get('iframe').sandbox, '')
+  v.click('允许本站运行脚本')
+  v.get('输入网址').onChange({target: {value: 'https://example.org/b'}})
+  v.render()
+  v.get('form').onSubmit({preventDefault() {}})
+  v.render()
+  assert.equal(v.get('iframe').src, 'https://example.org/b')
+  assert.equal(v.get('iframe').sandbox, '')
+  assert.equal(v.get('iframe').tabIndex, -1)
+})
+
+test('stable source identity for viewport changes and distinct AI marker styling', () => {
+  const v = mount()
+  const css = v.nodes().find(node => node.tag === 'style').children[0]
+  assert.match(css, /var\(--dsw-alias-label-primary/)
+  assert.match(css, /\[data-sv-mark\]\{[^}]*#439bff/)
+  assert.equal(v.changes.at(-1).sourceId, 0)
+  v.command('open')
+  v.command('zoom', {scale: 2})
+  v.command('pan', {x: .2, y: .4})
+  const {sourceId, x, y, scale} = v.changes.at(-1)
+  assert.deepEqual({sourceId, x, y, scale}, {sourceId: 1, x: .2, y: .4, scale: 2})
+  v.command('reset')
+  assert.equal(v.changes.at(-1).sourceId, 1)
+  v.command('open', {url: 'https://example.org'})
+  assert.equal(v.changes.at(-1).sourceId, 1)
+  v.click('确认打开')
+  assert.equal(v.changes.at(-1).sourceId, 2)
+})
+
+test('direct address entry is inert until submit and cancels AI proposal', () => {
+  const v = mount()
+  v.command('open', {url: 'https://example.org'})
+  v.get('输入网址').onChange({target: {value: 'https://example.net/page'}})
+  v.render()
+  assert.ok(!v.get('iframe') && !v.get('确认打开'))
+  v.get('form').onSubmit({preventDefault() {}})
+  v.render()
+  assert.equal(v.get('iframe').src, 'https://example.net/page')
+  assert.ok(v.takeovers())
+})
+
+test('bounded transforms and annotations, no repeated effect on resume, reset', () => {
+  const v = mount()
+  const transform = () => v.get('data-sv-plane').style.transform
+  v.command('zoom', {scale: .25})
+  assert.equal(transform(), 'translate(37.5%, 37.5%) scale(0.25)')
+  v.command('zoom', {scale: 20, x: .25, y: .5})
+  assert.equal(transform(), 'translate(-150%, -350%) scale(8)')
+  v.command('pan', {x: 0, y: 1})
+  assert.equal(transform(), 'translate(50%, -750%) scale(8)')
+  v.command('mark', {x: .9, y: -.1, w: .4, h: .2, text: '检查'})
+  assert.equal(v.get('data-sv-mark').style.left, '60%')
+  assert.equal(v.get('data-sv-mark').style.top, '0%')
+  v.render()
+  assert.match(v.changes.at(-1).context, /标记 1 处/)
+  v.render({paused: true})
+  v.command('reset')
+  v.render({paused: false})
+  assert.ok(v.get('data-sv-mark'))
+  v.command('reset')
+  assert.equal(v.get('data-sv-mark'), undefined)
+  assert.equal(transform(), 'translate(0%, 0%) scale(1)')
+})
+
+test('drag normalizes by the unscaled stage and zoom exactly once', () => {
+  const v = mount()
+  v.click('放大')
+  const plane = v.get('data-sv-plane')
+  const currentTarget = {parentElement: {getBoundingClientRect: () => ({width: 400, height: 200})}, setPointerCapture() {}}
+  plane.onPointerDown({currentTarget, pointerId: 1, button: 0, clientX: 0, clientY: 0})
+  plane.onPointerMove({pointerId: 1, clientX: 60, clientY: -30})
+  plane.onLostPointerCapture()
+  v.render()
+  assert.match(v.changes.at(-1).context, /150% · 中心 40%, 60%/)
+  assert.equal(v.takeovers(), 2)
+})
+
+test('local raster only, safe label and object URL cleanup on change and unmount', () => {
+  const v = mount()
+  function select(type) {
+    const target = {files: [new File(['bytes'], 'secret.jpg', {type})], value: 'secret.jpg'}
+    v.get('file').onChange({target})
+    v.render()
+    assert.equal(target.value, '')
+    return v.get('img')?.src
+  }
+  assert.equal(select('image/svg+xml'), undefined)
+  const first = select('image/jpeg')
+  assert.match(first, /^blob:/)
+  const next = select('image/png')
+  assert.doesNotMatch(JSON.stringify(v.changes), /secret|blob:/)
+  assert.equal(resolveObjectURL(first), undefined)
+  assert.ok(resolveObjectURL(next))
+  v.unmount()
+  assert.equal(resolveObjectURL(next), undefined)
+})
+
+test('localhost previews require approval and reject the host port', () => {
+  const v = mount()
+  for (const host of ['localhost', '127.0.0.1']) {
+    v.command('open', {url: `http://${host}:52027/`})
+    assert.equal(v.get('确认打开'), undefined)
+    v.command('open', {url: `http://${host}:5173/`})
+    assert.equal(v.get('iframe'), undefined)
+    v.click('确认打开')
+    assert.equal(v.get('iframe').src, `http://${host}:5173/`)
+    v.click('离线地图')
+  }
+})
+
+test('pause discards an unconfirmed site and its queued annotations', () => {
+  const v = mount()
+  v.command('open', {url: 'https://example.org/'})
+  v.command('mark', {x: .1, y: .4})
+  v.render({paused: true, command: null})
+  v.render({paused: false})
+  assert.ok(!v.get('确认打开') && !v.get('iframe') && !v.get('data-sv-mark'))
+})
+
+test('deferred zoom and marks apply only to the approved external image', () => {
+  const v = mount()
+  for (const suffix of ['png', 'JPG', 'jpeg', 'gif', 'webp', 'avif']) {
+    const url = `https://example.org/a.${suffix}?token=secret`
+    v.command('open', {url})
+    v.command('zoom', {scale: 2})
+    v.command('mark', {x: .4, y: .5, text: '检查'})
+    assert.ok(!v.get('img') && !v.get('data-sv-mark'))
+    v.click('确认打开')
+    assert.equal(v.get('img').src, url)
+    assert.equal(v.get('img').referrerPolicy, 'no-referrer')
+    assert.equal(v.get('img')['data-sv-external'], '')
+    assert.ok(v.get('data-sv-mark'))
+    assert.match(v.changes.at(-1).context, /200%/)
+    assert.doesNotMatch(JSON.stringify(v.changes), /secret/)
+    v.click('离线地图')
+  }
+})
